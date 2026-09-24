@@ -1,0 +1,45 @@
+---
+# DNS data (task 2.1, docs/ip-plan.md is the source of truth; tests/phase-02.sh
+# checks that every CT of the plan resolves both ways).
+unbound_zone: nexicloud.sio
+unbound_internal_networks: [10.10.10.0/24]
+unbound_forwarders: [1.1.1.1, 9.9.9.9]
+
+# One A + PTR record per CT (and the host gateway).
+unbound_hosts:
+  - {name: pve, ip: 10.10.10.1}
+  - {name: test-01, ip: 10.10.10.100}
+  - {name: dns-01, ip: 10.10.10.101}
+  - {name: ansible-01, ip: 10.10.10.102}
+  - {name: corp-vip, ip: 10.10.10.110}
+  - {name: corp-web-01, ip: 10.10.10.111}
+  - {name: corp-web-02, ip: 10.10.10.112}
+  - {name: corp-web-03, ip: 10.10.10.113}
+  - {name: corp-web-04, ip: 10.10.10.114}
+  - {name: corp-lb-01, ip: 10.10.10.115}
+  - {name: corp-lb-02, ip: 10.10.10.116}
+  - {name: shop-db-master, ip: 10.10.10.121}
+  - {name: shop-db-slave, ip: 10.10.10.122}
+  - {name: shop-web-01, ip: 10.10.10.123}
+  - {name: shop-web-02, ip: 10.10.10.124}
+  - {name: git-01, ip: 10.10.10.131}
+  - {name: ci-01, ip: 10.10.10.132}
+  - {name: staging-01, ip: 10.10.10.133}
+  - {name: monitor-01, ip: 10.10.10.141}
+  - {name: restore-tmp, ip: 10.10.10.149}
+
+# Service names (A only).
+unbound_services:
+  - {name: www, ip: 10.10.10.110}
+  - {name: boutique, ip: 10.10.10.110}
+  - {name: staging, ip: 10.10.10.133}
+  - {name: git, ip: 10.10.10.131}
+  - {name: ci, ip: 10.10.10.132}
+  - {name: monitor, ip: 10.10.10.141}
+
+# Home LAN view (validated deviation from 2.1, docs/runbooks/dns.md): only the
+# services exposed by port forwards, all on the host IP.
+unbound_home_view:
+  networks: [192.168.1.0/24]
+  address: 192.168.1.222
+  services: [www, boutique, git, staging, monitor]

@@ -4,3 +4,9 @@
   become: true
   roles:
     - common
+
+- name: DNS resolver
+  hosts: dns
+  become: true
+  roles:
+    - unbound

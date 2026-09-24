@@ -79,7 +79,7 @@
   - Mises à jour, NTP, résolveur = `dns-01`, utilisateur d'admin, durcissement SSH (pas de root, clé uniquement), `unattended-upgrades`.
   - **Acceptation** (`tests/phase-03.sh`) : `ansible all -m ping` est OK, une seconde exécution du playbook donne `changed=0`, et `ansible-lint` passe.
 
-- [ ] **3.3 Reprise du DNS en Ansible**
+- [x] **3.3 Reprise du DNS en Ansible**
   - Le rôle `unbound` reproduit la configuration de la tâche 2.1.
   - **Acceptation** : `tests/phase-02.sh` passe toujours.
 

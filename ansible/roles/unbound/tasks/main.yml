@@ -1,0 +1,19 @@
+---
+- name: Install Unbound and DNS tools
+  ansible.builtin.apt:
+    name: [unbound, dnsutils]
+    state: present
+
+- name: Configure the local zone, access control and forwarding
+  ansible.builtin.template:
+    src: nexicloud.conf.j2
+    dest: /etc/unbound/unbound.conf.d/nexicloud.conf
+    mode: "0644"
+    validate: /usr/sbin/unbound-checkconf %s
+  notify: Restart unbound
+
+- name: Enable and start Unbound
+  ansible.builtin.systemd_service:
+    name: unbound
+    enabled: true
+    state: started

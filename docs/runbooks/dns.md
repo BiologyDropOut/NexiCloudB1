@@ -6,8 +6,8 @@
 | Zone locale | `nexicloud.sio`, statique : elle ne fuit jamais vers l'extérieur |
 | Résolution externe | Forwarding vers 1.1.1.1 et 9.9.9.9 |
 | Clients autorisés | `10.10.10.0/24` et localhost (vue interne). `192.168.1.0/24` (vue « maison »). Tous les autres reçoivent REFUSED (vmbr2, Tailscale, Internet) |
-| Configuration | `infra/proxmox/files/dns-01/nexicloud.conf` (poussée dans `/etc/unbound/unbound.conf.d/`) |
-| Déploiement | `infra/proxmox/provision_dns.sh` (idempotent). Rôle Ansible `unbound` à partir de la tâche 3.3 |
+| Configuration | Rôle Ansible `unbound` : template `ansible/roles/unbound/templates/nexicloud.conf.j2`, données dans `ansible/group_vars/dns.yml`, rendu dans `/etc/unbound/unbound.conf.d/nexicloud.conf` |
+| Déploiement | `infra/proxmox/ansible.sh ansible-playbook playbooks/site.yml --limit dns` (idempotent, `unbound-checkconf` avant écriture) |
 | Tests | `tests/phase-02.sh` |
 
 ## Accès depuis le réseau maison (vue « maison »)
@@ -38,8 +38,8 @@ Pièges rencontrés :
 ## Ajouter ou modifier un enregistrement
 
 1. Mettre à jour `docs/ip-plan.md` (source de vérité).
-2. Ajouter les lignes `local-data` (A) et `local-data-ptr` (PTR) dans `nexicloud.conf`. S'il s'agit d'un service exposé par une redirection de port, l'ajouter aussi dans la vue `home` (avec l'IP `192.168.1.222`).
-3. Lancer `infra/proxmox/provision_dns.sh`. Il pousse le fichier, lance `unbound-checkconf`, puis redémarre Unbound seulement si le fichier a changé.
+2. Ajouter l'entrée dans `ansible/group_vars/dns.yml` : `unbound_hosts` pour un CT (A + PTR générés), `unbound_services` pour un nom de service. S'il s'agit d'un service exposé par une redirection de port, l'ajouter aussi dans `unbound_home_view.services`.
+3. Lancer `infra/proxmox/ansible.sh ansible-playbook playbooks/site.yml --limit dns`. Le template est validé par `unbound-checkconf`, et Unbound n'est redémarré que si le fichier a changé.
 4. Lancer `tests/phase-02.sh`, qui vérifie que chaque CT du plan résout dans les deux sens.
 
 ## Diagnostic

@@ -14,8 +14,13 @@ section "3.1 Contrôleur Ansible"
 assert_cmd "CT 102 (ansible-01) is running" bash -c "pct status 102 | grep -q running"
 assert_cmd "repo mounted read-only on ansible-01" \
   pct exec 102 -- bash -c 'findmnt -no OPTIONS /opt/nexicloud | grep -qw ro'
-assert_cmd "ansible-01 private key never leaves the CT (not in the repo)" \
-  bash -c "! git -C '$REPO_ROOT' ls-files | xargs grep -l 'OPENSSH PRIVATE KEY' 2>/dev/null | grep -q ."
+# Pattern built at runtime so that this file does not match itself.
+pk_marker="BEGIN OPENSSH"; pk_marker+=" PRIVATE KEY"
+if git -C "$REPO_ROOT" grep -qF "$pk_marker"; then
+  fail "a private key is committed in the repo"
+else
+  pass "ansible-01 private key never leaves the CT (not in the repo)"
+fi
 inv=$("$ANSIBLE" ansible-inventory --list 2>/dev/null || true)
 # --graph lists empty groups too (--list omits them).
 graph=$("$ANSIBLE" ansible-inventory --graph 2>/dev/null || true)
@@ -64,5 +69,11 @@ assert_cmd "dns-01 resolver is its own Unbound" pct exec 101 -- grep -qx 'namese
 offset=$(chronyc tracking | awk '/^System time/ {print $4}')
 if awk -v o="$offset" 'BEGIN { exit !(o < 1) }'; then pass "host clock synchronised (offset ${offset}s)"; else fail "host clock offset ${offset}s"; fi
 assert_cmd "chrony steps large offsets (makestep 1 -1)" grep -qx 'makestep 1 -1' /etc/chrony/conf.d/nexicloud.conf
+
+section "3.3 Reprise du DNS en Ansible"
+assert_cmd "dns-01 Unbound config is deployed by Ansible" \
+  pct exec 101 -- grep -q 'role unbound' /etc/unbound/unbound.conf.d/nexicloud.conf
+assert_cmd "no DNS provisioning outside Ansible remains" test ! -e "$REPO_ROOT/infra/proxmox/provision_dns.sh"
+assert_cmd "tests/phase-02.sh still passes" "$REPO_ROOT/tests/phase-02.sh"
 
 summary

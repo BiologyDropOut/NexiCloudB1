@@ -1,0 +1,61 @@
+# {{ ansible_managed }}
+# Unbound for {{ unbound_zone }} (role unbound, data in group_vars/dns.yml).
+server:
+    interface: 0.0.0.0
+    port: 53
+    do-ip6: no
+
+    # Only trusted networks (and localhost) may query this resolver.
+    access-control: 0.0.0.0/0 refuse
+    access-control: 127.0.0.0/8 allow
+{% for net in unbound_internal_networks %}
+    access-control: {{ net }} allow
+{% endfor %}
+{% if unbound_home_view %}
+{% for net in unbound_home_view.networks %}
+    access-control: {{ net }} allow
+    access-control-view: {{ net }} home
+{% endfor %}
+{% endif %}
+
+    hide-identity: yes
+    hide-version: yes
+    qname-minimisation: yes
+    harden-glue: yes
+    harden-dnssec-stripped: yes
+    use-caps-for-id: no
+    prefetch: yes
+    msg-cache-size: {{ unbound_msg_cache_size }}
+    rrset-cache-size: {{ unbound_rrset_cache_size }}
+
+    # Static local zone: nothing about {{ unbound_zone }} leaks upstream.
+    local-zone: "{{ unbound_zone }}." static
+{% for svc in unbound_services %}
+    local-data: "{{ svc.name }}.{{ unbound_zone }}. {{ unbound_ttl }} IN A {{ svc.ip }}"
+{% endfor %}
+{% for host in unbound_hosts %}
+    local-data: "{{ host.name }}.{{ unbound_zone }}. {{ unbound_ttl }} IN A {{ host.ip }}"
+    local-data-ptr: "{{ host.ip }} {{ host.name }}.{{ unbound_zone }}"
+{% endfor %}
+{% if unbound_home_view %}
+
+# LAN view: services on the host address only; internal names, internal
+# reverse zone and global local data are never answered (view-first: no).
+view:
+    name: "home"
+    view-first: no
+    local-zone: "{{ unbound_zone }}." static
+{% for name in unbound_home_view.services %}
+    local-data: "{{ name }}.{{ unbound_zone }}. {{ unbound_ttl }} IN A {{ unbound_home_view.address }}"
+{% endfor %}
+{% for net in unbound_internal_networks %}
+{% set octets = (net | split('/') | first).split('.') %}
+    local-zone: "{{ octets[2] }}.{{ octets[1] }}.{{ octets[0] }}.in-addr.arpa." static
+{% endfor %}
+{% endif %}
+
+forward-zone:
+    name: "."
+{% for fwd in unbound_forwarders %}
+    forward-addr: {{ fwd }}
+{% endfor %}

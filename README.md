@@ -38,4 +38,5 @@ Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`
 | 0 : Initialisation | ✅ terminée (tag `phase-00-init`) |
 | 1 : Réseau | ✅ terminée (tag `phase-01-network`) |
 | 2 : DNS | ✅ terminée (tag `phase-02-dns`) |
-| 3 à 12 | ⬜ à faire |
+| 3 : Ansible | ✅ terminée (tag `phase-03-ansible`) |
+| 4 à 12 | ⬜ à faire |

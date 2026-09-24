@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: unbound
+  author: ArchiSIO
+  description: Unbound resolver with a static local zone, forwarding and an optional LAN view
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []
