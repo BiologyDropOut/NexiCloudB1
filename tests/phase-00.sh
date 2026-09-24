@@ -100,7 +100,9 @@ if [[ -s "$token_file" ]]; then
       fail "token has admin privilege(s) on $path: $(tr '\n' ' ' <<< "$forbidden")"
     fi
   done
-  if git -C "$REPO_ROOT" log -p --all | grep -qF "$PVE_TOKEN_SECRET"; then
+  # grep -c reads the whole history: with pipefail, "git log | grep -q" would
+  # fail on SIGPIPE precisely when the secret is found (false negative).
+  if (( $(git -C "$REPO_ROOT" log -p --all | grep -cF "$PVE_TOKEN_SECRET" || true) > 0 )); then
     fail "token secret is not committed"
   else
     pass "token secret is not committed"

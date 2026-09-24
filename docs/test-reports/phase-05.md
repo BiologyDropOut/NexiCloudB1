@@ -1,0 +1,6 @@
+# Rapport de tests : Phase 5
+
+| Tâche | Date | Résultat | Détail |
+|---|---|---|---|
+| 5.1 BDD maître/esclave | 2026-09-24 | ✅ 8/8 PASS (3ᵉ tentative de déploiement) | MariaDB 11.8, réplication GTID (`Slave_Pos`), retard de 0 s, binlogs sur 7 jours. Une insertion sur le maître est lue sur l'esclave, une écriture du compte applicatif sur l'esclave est refusée (`ERROR 1290`). Échecs de déploiement corrigés : `/var/log/mysql` absent sous Debian 13, puis clé `Is_Replica` (module `community.mysql`) |
+| 5.2 Frontaux WordPress + WooCommerce | 2026-09-24 | ✅ 15/15 PASS (4ᵉ tentative) | `shop-web-01/02` : WordPress 7.1.2 (fr_FR), WooCommerce 11.1.2, 18 produits de démonstration, versions épinglées et empreintes vérifiées. `wp core is-installed` = 0 sur les deux. HAProxy route `boutique.nexicloud.sio` (sessions sticky `SERVERID`, contrôle de santé via PHP). Uploads partagés (bind mount du host), PHP refusé dans les uploads. `shop-web-02` arrêté : 20/20 HTTP 200. Snapshots `pre-5-2-shop-routing` des LB. Problèmes trouvés et corrigés : handlers perdus après un échec (`force_handlers = True`), permaliens « plain » qui renvoyaient l'accueil sur `/product/…`, deux bugs de test (ordre des produits, `pipefail` + `grep -q`). Ce dernier existait aussi dans le test anti-fuite de secret de la phase 0 (faux négatif prouvé par un contrôle négatif, corrigé) |

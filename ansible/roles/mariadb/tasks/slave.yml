@@ -1,0 +1,23 @@
+---
+- name: Read the replica status
+  community.mysql.mysql_replication:
+    mode: getreplica
+    login_unix_socket: "{{ mariadb_socket }}"
+  register: mariadb_replica
+
+- name: Point the replica to the primary (GTID)
+  community.mysql.mysql_replication:
+    mode: changeprimary
+    primary_host: "{{ mariadb_master_host }}"
+    primary_user: "{{ mariadb_repl_user }}"
+    primary_password: "{{ mariadb_repl_password }}"
+    primary_use_gtid: replica_pos
+    login_unix_socket: "{{ mariadb_socket }}"
+  when: not mariadb_replica.Is_Replica or mariadb_replica.Master_Host != mariadb_master_host
+  no_log: true
+
+- name: Start replication
+  community.mysql.mysql_replication:
+    mode: startreplica
+    login_unix_socket: "{{ mariadb_socket }}"
+  when: not mariadb_replica.Is_Replica or mariadb_replica.Slave_IO_Running != 'Yes' or mariadb_replica.Slave_SQL_Running != 'Yes'

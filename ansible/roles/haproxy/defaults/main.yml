@@ -5,3 +5,6 @@ haproxy_stats_password: "{{ vault_haproxy_stats_password }}"
 haproxy_maxconn: 4096
 # Corporate backends: every host of the corp_web group.
 haproxy_corp_backends: "{{ groups['corp_web'] }}"
+# Shop front-ends (sticky sessions) and the host name routed to them.
+haproxy_shop_backends: "{{ groups['shop_web'] | default([]) }}"
+haproxy_shop_host: boutique.nexicloud.sio

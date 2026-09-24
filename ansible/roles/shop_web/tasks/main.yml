@@ -1,0 +1,9 @@
+---
+- name: Web stack
+  ansible.builtin.import_tasks: stack.yml
+
+- name: WordPress code
+  ansible.builtin.import_tasks: code.yml
+
+- name: WordPress site (database side, once)
+  ansible.builtin.import_tasks: site.yml

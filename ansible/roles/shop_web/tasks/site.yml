@@ -1,0 +1,68 @@
+---
+# Database-side actions: once for the whole group (the database is shared).
+- name: Is WordPress installed?
+  ansible.builtin.command: wp core is-installed --path={{ shop_web_root }} --allow-root
+  register: shop_web_installed
+  changed_when: false
+  failed_when: shop_web_installed.rc not in [0, 1]
+  run_once: true
+
+- name: Install WordPress
+  ansible.builtin.command: >-
+    wp core install --path={{ shop_web_root }} --allow-root --skip-email
+    --url={{ shop_web_url }} --title="{{ shop_web_title }}"
+    --admin_user={{ shop_web_admin_user }} --admin_password={{ shop_web_admin_password }}
+    --admin_email={{ shop_web_admin_email }}
+  when: shop_web_installed.rc == 1
+  run_once: true
+  changed_when: true
+  no_log: true
+
+- name: French language pack
+  ansible.builtin.command: wp language core install {{ shop_web_locale }} --activate --path={{ shop_web_root }} --allow-root
+  register: shop_web_lang
+  changed_when: "'already installed' not in shop_web_lang.stdout ~ shop_web_lang.stderr"
+  # Language files are written in wp-content/languages on each front-end.
+
+- name: Active plugins
+  ansible.builtin.command: wp plugin list --status=active --field=name --path={{ shop_web_root }} --allow-root
+  register: shop_web_active_plugins
+  changed_when: false
+  run_once: true
+
+- name: Activate the plugins
+  ansible.builtin.command: wp plugin activate {{ item.name }} --path={{ shop_web_root }} --allow-root
+  loop: "{{ shop_web_plugins }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.name not in shop_web_active_plugins.stdout_lines
+  run_once: true
+  changed_when: true
+
+- name: Count the products
+  ansible.builtin.command: wp post list --post_type=product --format=count --path={{ shop_web_root }} --allow-root
+  register: shop_web_products
+  changed_when: false
+  run_once: true
+
+- name: Import the WooCommerce demo products (without remote images)
+  ansible.builtin.command: >-
+    wp import {{ shop_web_root }}/wp-content/plugins/woocommerce/sample-data/sample_products.xml
+    --authors=create --skip=attachment --path={{ shop_web_root }} --allow-root
+  when: shop_web_products.stdout | int == 0
+  run_once: true
+  changed_when: true
+
+# Readable URLs (/product/<slug>/). The default "plain" structure (?p=123)
+# silently serves the home page for /product/<slug>/.
+- name: Read the permalink structure
+  ansible.builtin.command: wp option get permalink_structure --path={{ shop_web_root }} --allow-root
+  register: shop_web_permalinks
+  changed_when: false
+  run_once: true
+
+- name: Use post-name permalinks
+  ansible.builtin.command: wp rewrite structure '/%postname%/' --path={{ shop_web_root }} --allow-root
+  when: shop_web_permalinks.stdout != '/%postname%/'
+  run_once: true
+  changed_when: true

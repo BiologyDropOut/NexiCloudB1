@@ -33,7 +33,7 @@ for group in dns corp_web corp_lb shop_web shop_db dev monitoring; do
 done
 
 section "3.2 Rôle common"
-ping_out=$("$ANSIBLE" ansible all -m ansible.builtin.ping -o 2>&1 || true)
+ping_out=$("$ANSIBLE" ansible all -m ansible.builtin.ping 2>&1 || true)
 n_hosts=$(jq -r '._meta.hostvars | length' <<< "$inv" 2>/dev/null || echo 0)
 n_ok=$(grep -c 'SUCCESS' <<< "$ping_out" || true)
 if (( n_hosts > 0 && n_ok == n_hosts )); then pass "ansible all -m ping: $n_ok/$n_hosts SUCCESS"; else fail "ansible all -m ping: $n_ok/$n_hosts SUCCESS"; fi

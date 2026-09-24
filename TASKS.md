@@ -107,14 +107,14 @@
 
 ## Phase 5 : Boutique LEMP (tag `phase-05-boutique`)
 
-- [ ] **5.1 Base de données maître/esclave** (`shop-db-master`, `shop-db-slave`, CTID 121-122)
+- [x] **5.1 Base de données maître/esclave** (`shop-db-master`, `shop-db-slave`, CTID 121-122)
   - MariaDB, réplication GTID, utilisateur de réplication, binlogs activés, `read_only=ON` sur l'esclave.
   - **Acceptation** (`tests/phase-05.sh`) :
     - `Slave_IO_Running` et `Slave_SQL_Running` valent `Yes`, avec un lag inférieur à 5 s ;
     - une insertion sur le maître est lue sur l'esclave ;
     - une écriture sur l'esclave est refusée.
 
-- [ ] **5.2 Deux frontaux web** (`shop-web-01..02`, CTID 123-124)
+- [x] **5.2 Deux frontaux web** (`shop-web-01..02`, CTID 123-124)
   - Nginx + PHP-FPM, WordPress + WooCommerce installés via `wp-cli`, avec les produits de démonstration.
   - Les fichiers `wp-content/uploads` sont partagés entre les deux frontaux (NFS ou `lsyncd`) ou externalisés.
   - HAProxy route `boutique.nexicloud.sio` vers ces frontaux (sticky sessions).

@@ -1,0 +1,33 @@
+---
+shop_web_root: /var/www/boutique
+shop_web_url: http://boutique.nexicloud.sio
+shop_web_title: Boutique NexiCloud
+shop_web_locale: fr_FR
+shop_web_admin_user: shopadmin
+shop_web_admin_email: admin@nexicloud.sio
+shop_web_admin_password: "{{ vault_wp_admin_password }}"
+
+# Pinned versions: the code is identical on every front-end and only changes
+# through Ansible (DISALLOW_FILE_MODS in wp-config.php).
+shop_web_php_version: "8.4"
+shop_web_wpcli_version: 2.12.0
+shop_web_wp_version: 7.1.2
+shop_web_plugins:
+  - name: woocommerce
+    version: 11.1.2
+    sha256: 9de9350a1cf5671b9960afb3151f40f7980e223217a441bf2ea5921b5fce8e9e
+  - name: wordpress-importer
+    version: 0.9.6
+    sha256: 85cfad65e24eb3b25ed536f52ce52c3971bd42a852d6f2c6a5bea8c5c429c323
+
+shop_web_db_host: "{{ hostvars[mariadb_master | default('shop-db-master')].ansible_host }}"
+shop_web_db_name: wordpress
+shop_web_db_user: wordpress
+shop_web_db_password: "{{ vault_wp_db_password }}"
+shop_web_salts: "{{ vault_wp_salts }}"
+
+# PHP-FPM sized for a 768 MB CT.
+shop_web_fpm_max_children: 8
+shop_web_php_memory_limit: 256M
+shop_web_upload_max: 16M
+shop_web_trusted_proxies: "{{ groups['corp_lb'] | map('extract', hostvars, 'ansible_host') | list }}"

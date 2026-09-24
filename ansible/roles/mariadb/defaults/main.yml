@@ -1,0 +1,15 @@
+---
+# mariadb_role (master|slave) and mariadb_server_id are set per host in the inventory.
+# Inventory name of the primary (group_vars/shop_db.yml). Changing it is the
+# Ansible side of a replica promotion (docs/runbooks/shop.md).
+mariadb_master: shop-db-master
+mariadb_master_host: "{{ hostvars[mariadb_master].ansible_host }}"
+mariadb_client_network: 10.10.10.%
+mariadb_innodb_buffer_pool_size: 128M
+mariadb_binlog_expire_seconds: 604800   # 7 days, point-in-time recovery window (phase 9)
+mariadb_repl_user: repl
+mariadb_repl_password: "{{ vault_mariadb_repl_password }}"
+mariadb_app_db: wordpress
+mariadb_app_user: wordpress
+mariadb_app_password: "{{ vault_wp_db_password }}"
+mariadb_socket: /run/mysqld/mysqld.sock

@@ -1,0 +1,4 @@
+---
+# Current primary of the shop database. The other host of the group is the
+# replica (mariadb_role in the inventory).
+mariadb_master: shop-db-master

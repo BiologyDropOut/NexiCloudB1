@@ -1,0 +1,22 @@
+---
+# The primary must be ready before the replica connects to it.
+- name: Shop database, primary then replica
+  hosts: shop_db
+  become: true
+  order: sorted
+  serial: 1
+  roles:
+    - mariadb
+
+- name: Shop front-ends (WordPress + WooCommerce)
+  hosts: shop_web
+  become: true
+  roles:
+    - shop_web
+
+- name: Route boutique.nexicloud.sio on the load-balancers (one at a time)
+  hosts: corp_lb
+  become: true
+  serial: 1
+  roles:
+    - haproxy

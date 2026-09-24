@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: shop_web
+  author: ArchiSIO
+  description: NexiCloud shop front-end (Nginx, PHP-FPM, WordPress, WooCommerce)
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

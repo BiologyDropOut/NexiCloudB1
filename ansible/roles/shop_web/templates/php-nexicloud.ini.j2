@@ -1,0 +1,12 @@
+; {{ ansible_managed }}
+memory_limit = {{ shop_web_php_memory_limit }}
+upload_max_filesize = {{ shop_web_upload_max }}
+post_max_size = {{ shop_web_upload_max }}
+max_execution_time = 60
+expose_php = Off
+opcache.enable = 1
+opcache.memory_consumption = 64
+opcache.max_accelerated_files = 10000
+; Code only changes through Ansible: no need to stat files on every request.
+opcache.validate_timestamps = 1
+opcache.revalidate_freq = 60

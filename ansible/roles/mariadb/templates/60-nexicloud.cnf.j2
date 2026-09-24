@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[mariadb]
+bind-address = 0.0.0.0
+skip-name-resolve = ON
+innodb_buffer_pool_size = {{ mariadb_innodb_buffer_pool_size }}
+
+# Replication (GTID)
+server_id = {{ mariadb_server_id }}
+log_bin = /var/log/mysql/mariadb-bin
+log_bin_index = /var/log/mysql/mariadb-bin.index
+binlog_format = ROW
+binlog_expire_logs_seconds = {{ mariadb_binlog_expire_seconds }}
+gtid_strict_mode = ON
+log_slave_updates = ON
+relay_log = /var/log/mysql/relay-bin
+{% if mariadb_role == 'slave' %}
+
+# Replica: only replication (and admin accounts) may write.
+read_only = ON
+{% endif %}

@@ -1,0 +1,38 @@
+---
+- name: Install MariaDB and the Python driver used by Ansible
+  ansible.builtin.apt:
+    name: [mariadb-server, python3-pymysql]
+    state: present
+
+# Debian 13 logs to the journal and no longer creates /var/log/mysql.
+- name: Directory for binary and relay logs
+  ansible.builtin.file:
+    path: /var/log/mysql
+    state: directory
+    owner: mysql
+    group: adm
+    mode: "0750"
+
+- name: Server configuration (binlogs, GTID, read_only on the replica)
+  ansible.builtin.template:
+    src: 60-nexicloud.cnf.j2
+    dest: /etc/mysql/mariadb.conf.d/60-nexicloud.cnf
+    mode: "0644"
+  notify: Restart mariadb
+
+- name: Enable and start MariaDB
+  ansible.builtin.systemd_service:
+    name: mariadb
+    enabled: true
+    state: started
+
+- name: Apply the configuration before touching replication
+  ansible.builtin.meta: flush_handlers
+
+- name: Primary
+  ansible.builtin.include_tasks: master.yml
+  when: mariadb_role == 'master'
+
+- name: Replica
+  ansible.builtin.include_tasks: slave.yml
+  when: mariadb_role == 'slave'

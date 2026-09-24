@@ -1,0 +1,26 @@
+---
+# Everything created here is written to the binlog and replicated.
+- name: Replication account
+  community.mysql.mysql_user:
+    name: "{{ mariadb_repl_user }}"
+    host: "{{ mariadb_client_network }}"
+    password: "{{ mariadb_repl_password }}"
+    priv: "*.*:REPLICATION SLAVE"
+    login_unix_socket: "{{ mariadb_socket }}"
+  no_log: true
+
+- name: Shop database
+  community.mysql.mysql_db:
+    name: "{{ mariadb_app_db }}"
+    encoding: utf8mb4
+    collation: utf8mb4_unicode_ci
+    login_unix_socket: "{{ mariadb_socket }}"
+
+- name: Shop application account (internal network only)
+  community.mysql.mysql_user:
+    name: "{{ mariadb_app_user }}"
+    host: "{{ mariadb_client_network }}"
+    password: "{{ mariadb_app_password }}"
+    priv: "{{ mariadb_app_db }}.*:ALL"
+    login_unix_socket: "{{ mariadb_socket }}"
+  no_log: true

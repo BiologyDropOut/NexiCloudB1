@@ -37,6 +37,8 @@ jobs:
       # does not decrypt the vault: a dummy file is enough.
       - name: Dummy vault password
         run: echo "not-the-real-password" > ~/.vault_pass
+      - name: Collections used by the roles
+        run: ansible-galaxy collection install -r ansible/requirements.yml
       - name: ansible-lint on ansible/
         run: |
           if [ -z "$(git ls-files 'ansible/*.yml' 'ansible/*.yaml')" ]; then
