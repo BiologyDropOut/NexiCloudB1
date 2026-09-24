@@ -26,7 +26,7 @@
   - Écrire `tests/lib.sh` (fonctions `pass`, `fail`, `assert_http`, `assert_cmd`) et `tests/run_all.sh`.
   - **Acceptation** : `gh repo view` répond, le premier push est visible sur GitHub, `pre-commit run --all-files` passe.
 
-- [ ] **0.5 CI de lint sur GitHub**
+- [x] **0.5 CI de lint sur GitHub**
   - `.github/workflows/lint.yml` : yamllint, ansible-lint, shellcheck, hadolint.
   - **Acceptation** : le workflow est vert sur GitHub (`gh run list`).
 
