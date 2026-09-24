@@ -37,8 +37,10 @@ Date de l'audit : 2026-09-24. Host : `pve`.
 
 - `iptables` utilise le backend **legacy** (`iptables-legacy`), et le service `nftables` est désactivé. `nft list tables` ne renvoie rien.
 - Les seules règles actives sont celles que **Tailscale** injecte (`ts-input`, `ts-forward`, `ts-postrouting`). Toutes les politiques par défaut sont à `ACCEPT`.
-- Des scripts nftables sont présents dans `/root` (`nft-portfw.sh`, `nft-dedup.sh`, `PMX_Scripts/NatRules/mynatrules.sh`), mais ils ne sont **pas appliqués** actuellement.
-- ⚠️ **À clarifier avant la tâche 1.2** : quelles sont les « règles du professeur » à conserver ? L'état actuel du host ne contient aucune règle hors Tailscale. Or mélanger `iptables-legacy` et `nftables` pour le NAT pose problème : il faut choisir un seul backend.
+- `pve-firewall` et `proxmox-firewall` (backend nftables de PVE 9) sont actifs, mais n'ont chargé aucune table : le firewall est désactivé au niveau du datacenter.
+- `/etc/nftables.conf` a été généré par une ancienne exécution de `nft-portfw.sh setup` (commence par `flush ruleset`), mais il n'est **pas chargé** puisque `nftables.service` est désactivé.
+- Les scripts nftables de `/root` (`nft-portfw.sh`, `nft-dedup.sh`, `PMX_Scripts/NatRules/mynatrules.sh`) ont été audités. Des versions corrigées sont dans `infra/proxmox/nat/` (voir son `README.md`). Elles n'utilisent qu'une table dédiée `ip portfw` et cohabitent avec les règles iptables-legacy de Tailscale sans les toucher.
+- ⚠️ **À clarifier avant la tâche 1.2** : quelles sont les « règles du professeur » à conserver ? L'état actuel du host ne contient aucune règle hors Tailscale.
 
 ### Templates LXC
 
@@ -47,7 +49,7 @@ Date de l'audit : 2026-09-24. Host : `pve`.
 | `debian-13-standard_13.1-2` | téléchargé sur `local` |
 | `debian-12-standard_12.12-1` | disponible (`pveam available`), **non téléchargé** |
 
-La tâche 1.3 demande Debian 12 : il faudra le télécharger avec `pveam download local debian-12-standard_12.12-1_amd64.tar.zst`.
+La tâche 1.3 demande Debian 12. **Recommandation : Debian 13**, voir la section 4.
 
 ### Existant
 
@@ -91,5 +93,21 @@ Un CT temporaire de restauration (phase 9.2) s'ajoute ponctuellement : 512 Mo et
 2. **Supervision : Prometheus + Grafana + Alertmanager** plutôt que Zabbix, qui nécessite un serveur, une base de données et une interface web, donc plus de RAM. La rétention Prometheus sera limitée à 7 jours.
 3. **Augmenter la RAM de la VM VirtualBox à 16 Gio si c'est possible** : c'est le principal facteur de risque du PoC. Sans cela, `staging-01` et `ci-01` ne tourneront que pendant les phases 7 et 10, et le CT de test sera arrêté lorsqu'il ne sert pas.
 4. **Sauvegardes** : rétention `vzdump` en `keep-last=3` pour les CT non critiques et 7 jours pour les BDD et `git-01`, avec compression `zstd`. On pourrait aussi ajouter un disque dédié aux sauvegardes à la VM.
-5. **Template** : télécharger `debian-12-standard_12.12-1` comme le demande `TASKS.md`. Debian 13 est déjà présent si l'on préfère la version la plus récente.
-6. **Réseau** : créer `vmbr1` dans un fichier de `/etc/network/interfaces.d/`, et faire le NAT avec **un seul backend** (iptables-legacy, déjà actif). Ne pas toucher à `vmbr2`, à Tailscale ni à Hamachi.
+5. **Template : Debian 13** plutôt que Debian 12 (section 4). C'est un écart à `TASKS.md`, qui doit être validé.
+6. **Réseau** : créer `vmbr1` dans un fichier de `/etc/network/interfaces.d/`, et faire le NAT avec `infra/proxmox/nat/nft-portfw.sh` (table nftables dédiée, sans `flush ruleset`). Ne pas toucher à `vmbr2`, à Tailscale ni à Hamachi.
+
+## 4. Choix du template : Debian 13 ou Debian 12
+
+| Critère | Debian 12 « bookworm » | Debian 13 « trixie » |
+|---|---|---|
+| Support de sécurité | ⚠️ Support régulier **terminé depuis juin 2026**. LTS jusqu'en juin 2028, sur un périmètre de paquets réduit | ✅ Stable actuelle, support régulier jusqu'en 2028, puis LTS jusqu'en 2030 |
+| Cohérence avec le host | Différente (PVE 9 est basé sur trixie) | ✅ Même base que le host |
+| Template disponible | À télécharger | ✅ Déjà présent |
+| PHP (WordPress/WooCommerce) | 8.2 | 8.4 : supporté par les versions récentes de WordPress et WooCommerce. Quelques avertissements de dépréciation possibles dans des extensions anciennes |
+| MariaDB | 10.11 | 11.8 : la réplication GTID est identique. Les clients s'appellent `mariadb`/`mariadb-dump` (les alias `mysql*` restent disponibles). `SHOW SLAVE STATUS` reste accepté |
+| HAProxy / Nginx / Unbound | 2.6 / 1.22 / 1.17 | 3.0 LTS / 1.26 / 1.22 : syntaxe de configuration compatible pour notre usage |
+| Sources APT | `sources.list` | Format deb822 (`/etc/apt/sources.list.d/debian.sources`) : les rôles Ansible qui éditent les dépôts doivent le gérer |
+| `/tmp` | Sur disque | En `tmpfs` par défaut : il consomme de la RAM du CT, ce qui compte vu le budget serré. On peut le désactiver (`systemctl mask tmp.mount`) dans le rôle `common` |
+| Documentation et rôles tiers | Plus de retours d'expérience | Rôles Ansible Galaxy parfois non déclarés pour trixie. Peu gênant, car le PoC écrit ses propres rôles |
+
+**Conclusion** : Debian 13. En septembre 2026, Debian 12 n'a plus de support de sécurité régulier, ce qui est difficile à défendre pour des données de vente soumises au RGPD (article 32). Les différences de versions n'ont pas d'impact bloquant pour les services prévus. Seul risque : un écart à `TASKS.md` à justifier auprès du correcteur, ce que fait ce document.
