@@ -12,4 +12,12 @@ for heading in "Ressources relevées" "Estimation du budget" "Recommandations"; 
 done
 assert_cmd "audit gives a Git server recommendation" grep -Eq "Gitea|GitLab" "$audit"
 
+section "0.2 Sauvegarde de la configuration du host"
+backups="$REPO_ROOT/backups"
+latest_if=$(find "$backups" -maxdepth 1 -name 'interfaces-*' | sort | tail -n1)
+latest_ipt=$(find "$backups" -maxdepth 1 -name 'iptables-*.rules' | sort | tail -n1)
+assert_file_nonempty "dated copy of /etc/network/interfaces" "${latest_if:-$backups/interfaces-missing}"
+assert_file_nonempty "dated iptables-save dump" "${latest_ipt:-$backups/iptables-missing}"
+assert_cmd "backups/ contents are ignored by git" git -C "$REPO_ROOT" check-ignore -q "${latest_ipt:-$backups/x}"
+
 summary

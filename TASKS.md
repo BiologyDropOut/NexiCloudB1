@@ -12,7 +12,7 @@
   - Estimer le budget RAM/disque de toute l'infrastructure prévue et le comparer aux ressources disponibles.
   - **Acceptation** : `docs/00-audit.md` existe, avec les ressources, l'estimation et une recommandation (GitLab ou Gitea, par exemple).
 
-- [ ] **0.2 Sauvegarde de la configuration du host**
+- [x] **0.2 Sauvegarde de la configuration du host**
   - Copier `/etc/network/interfaces` et `iptables-save` dans `backups/` avec la date.
   - **Acceptation** : les fichiers existent et ne sont pas vides.
 
