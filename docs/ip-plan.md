@@ -1,0 +1,78 @@
+# Plan d'adressage
+
+## Réseaux
+
+| Réseau | Bridge | Adresse du host | Rôle |
+|---|---|---|---|
+| `192.168.1.0/24` | `vmbr0` (sur `nic0`) | `192.168.1.222` (gw `192.168.1.1`) | WAN / LAN de l'école : seul réseau exposé |
+| **`10.10.10.0/24`** | **`vmbr1`** (sans port physique) | **`10.10.10.1`** | Réseau interne du PoC : tous les CT |
+| `172.16.0.0/16` | `vmbr2` | `172.16.1.1` | Existant, hors PoC, non modifié |
+
+**Paramètres communs à tous les CT :**
+- interface `eth0` sur `vmbr1`, en IP statique `/24` ;
+- passerelle `10.10.10.1` : le host, avec MASQUERADE vers `vmbr0` via `infra/proxmox/nat/nft-portfw.sh` ;
+- DNS `10.10.10.101` (`dns-01`) dès la phase 2, et `1.1.1.1` avant ;
+- domaine de recherche `nexicloud.sio`.
+
+**Règle de nommage** : l'IP suit le CTID, donc CTID `N` → `10.10.10.N`. Les adresses `.2` à `.99` ne sont pas utilisées et restent libres pour des besoins ponctuels.
+
+## Conteneurs
+
+La RAM et le disque viennent du budget de `docs/00-audit.md`. Tous les CT sont en Debian 13, non privilégiés, et membres du pool `nexicloud`.
+
+| CTID | Hostname | IP | Rôle | RAM | Disque | Phase |
+|---|---|---|---|---|---|---|
+| 100 | `test-01` | 10.10.10.100 | CT de test : ping, `dig`, `curl`, `siege` | 512 Mo | 8 Go | 1.4 |
+| 101 | `dns-01` | 10.10.10.101 | Unbound, zone locale `nexicloud.sio` | 256 Mo | 4 Go | 2 |
+| 102 | `ansible-01` | 10.10.10.102 | Contrôleur Ansible | 1024 Mo | 8 Go | 3 |
+| — | *VIP* `corp-vip` | **10.10.10.110** | IP virtuelle VRRP (Keepalived), portée par `corp-lb-01` ou `corp-lb-02`. Ce n'est pas un CT | — | — | 4.2 |
+| 111 | `corp-web-01` | 10.10.10.111 | Backend Nginx du site Corporate | 256 Mo | 4 Go | 4.1 |
+| 112 | `corp-web-02` | 10.10.10.112 | Backend Nginx du site Corporate | 256 Mo | 4 Go | 4.1 |
+| 113 | `corp-web-03` | 10.10.10.113 | Backend Nginx du site Corporate | 256 Mo | 4 Go | 4.1 |
+| 114 | `corp-web-04` | 10.10.10.114 | Backend ajouté par le scale-out | 256 Mo | 4 Go | 4.3 |
+| 115 | `corp-lb-01` | 10.10.10.115 | HAProxy + Keepalived (MASTER, priorité 150) | 256 Mo | 4 Go | 4.2 |
+| 116 | `corp-lb-02` | 10.10.10.116 | HAProxy + Keepalived (BACKUP, priorité 100) | 256 Mo | 4 Go | 4.2 |
+| 121 | `shop-db-master` | 10.10.10.121 | MariaDB maître (binlogs, GTID) | 768 Mo | 8 Go | 5.1 |
+| 122 | `shop-db-slave` | 10.10.10.122 | MariaDB esclave (`read_only=ON`), source des `mysqldump` | 768 Mo | 8 Go | 5.1 |
+| 123 | `shop-web-01` | 10.10.10.123 | Nginx + PHP-FPM, WordPress/WooCommerce | 768 Mo | 8 Go | 5.2 |
+| 124 | `shop-web-02` | 10.10.10.124 | Nginx + PHP-FPM, WordPress/WooCommerce | 768 Mo | 8 Go | 5.2 |
+| 131 | `git-01` | 10.10.10.131 | Gitea (web 3000, SSH 22) | 512 Mo | 8 Go | 6 |
+| 132 | `ci-01` | 10.10.10.132 | Runner CI (Gitea Actions `act_runner`) | 1024 Mo | 10 Go | 7.2 |
+| 133 | `staging-01` | 10.10.10.133 | Docker + compose (`nesting=1,keyctl=1`) | 2048 Mo | 16 Go | 7.1 |
+| 141 | `monitor-01` | 10.10.10.141 | Prometheus, Grafana (3000), Alertmanager | 1536 Mo | 16 Go | 8 |
+| 149 | `restore-tmp` | 10.10.10.149 | CT temporaire du test de restauration, détruit après usage | 512 Mo | 8 Go | 9.2 |
+
+Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-129 Boutique, 130-139 Dev, 140-149 supervision et sauvegardes.
+
+## Noms DNS (zone `nexicloud.sio`, servie par `dns-01`)
+
+| Nom | Cible | Commentaire |
+|---|---|---|
+| `www` | 10.10.10.110 (VIP) | Site Corporate, via HAProxy |
+| `boutique` | 10.10.10.110 (VIP) | HAProxy route selon l'en-tête `Host` vers `shop-web-01/02` (sessions sticky) |
+| `staging` | 10.10.10.133 | Pile Docker de staging |
+| `git` | 10.10.10.131 | Gitea |
+| `ci` | 10.10.10.132 | Runner CI |
+| `monitor` | 10.10.10.141 | Grafana |
+| `<hostname>` | IP du CT | Un enregistrement A par CT du tableau ci-dessus, plus `corp-vip` |
+
+## Ports exposés sur le host (`192.168.1.222`)
+
+Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée des règles DNAT dans la table dédiée `ip portfw`. Chaque ajout de redirection est un point d'arrêt ⚠️ (`CLAUDE.md`).
+- Les ports **80 et 443** sont fixés manuellement : le host ne les utilise pas.
+- Les autres ports sont **calculés par le script** (hash de l'IP et du port, plage 10000-32767). Les valeurs ci-dessous sont celles que le script produit (vérifié en bac à sable avec `nft-portfw.sh check`).
+
+| Port hôte | Destination | Service | Mise en place |
+|---|---|---|---|
+| 80/tcp | 10.10.10.110:80 | Corporate et boutique en HTTP (redirection 301 vers HTTPS en phase 10) | 4.2 ⚠️ |
+| 443/tcp | 10.10.10.110:443 | Corporate et boutique en HTTPS | 10.1 ⚠️ |
+| 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ |
+| 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP) | 4.2 ⚠️ |
+| 12123/tcp | 10.10.10.131:3000 | Gitea, web | 6.1 ⚠️ |
+| 31913/tcp | 10.10.10.131:22 | Gitea, clone et push en SSH | 6.1 ⚠️ |
+| 32473/tcp | 10.10.10.133:80 | Staging | 7.1 ⚠️ |
+| 14633/tcp | 10.10.10.141:3000 | Grafana | 8.1 ⚠️ |
+
+**Ports non exposés** (accessibles uniquement depuis `10.10.10.0/24`) : DNS 53 (le test 2.1 vérifie le refus depuis l'extérieur), MariaDB 3306, PHP-FPM, exporters Prometheus, Prometheus 9090 et Alertmanager 9093. Les backends Nginx ne sont joignables que via HAProxy.
+
+**Ports déjà utilisés par le host**, à ne jamais rediriger (le script les refuse) : 22 (SSH), 111 (rpcbind), 3128 (spiceproxy), 8006 (interface Proxmox), ainsi que 25 et 85, qui n'écoutent qu'en local.

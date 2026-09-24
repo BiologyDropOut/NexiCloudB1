@@ -38,7 +38,7 @@
 
 ## Phase 1 : Réseau (tag `phase-01-network`)
 
-- [ ] **1.1 Plan d'adressage**
+- [x] **1.1 Plan d'adressage**
   - Rédiger `docs/ip-plan.md` : réseau interne `10.10.10.0/24`, passerelle, CTID, noms d'hôtes et IP de chaque service prévu, ports exposés.
   - **Acceptation** : le document liste tous les CT de `TASKS.md`.
 

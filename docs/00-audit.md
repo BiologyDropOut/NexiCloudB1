@@ -40,7 +40,7 @@ Date de l'audit : 2026-09-24. Host : `pve`.
 - `pve-firewall` et `proxmox-firewall` (backend nftables de PVE 9) sont actifs, mais n'ont chargé aucune table : le firewall est désactivé au niveau du datacenter.
 - `/etc/nftables.conf` a été généré par une ancienne exécution de `nft-portfw.sh setup` (commence par `flush ruleset`), mais il n'est **pas chargé** puisque `nftables.service` est désactivé.
 - Les scripts nftables de `/root` (`nft-portfw.sh`, `nft-dedup.sh`, `PMX_Scripts/NatRules/mynatrules.sh`) ont été audités. Des versions corrigées sont dans `infra/proxmox/nat/` (voir son `README.md`). Elles n'utilisent qu'une table dédiée `ip portfw` et cohabitent avec les règles iptables-legacy de Tailscale sans les toucher.
-- ⚠️ **À clarifier avant la tâche 1.2** : quelles sont les « règles du professeur » à conserver ? L'état actuel du host ne contient aucune règle hors Tailscale.
+- **Décision (2026-09-24)** : les règles NAT/PAT à utiliser sont celles des scripts de l'utilisateur (`/root/nft-portfw.sh`), dans leur version corrigée `infra/proxmox/nat/nft-portfw.sh`. Aucune autre règle « du professeur » n'est à préserver en dehors de celles de Tailscale, qui restent intactes.
 
 ### Templates LXC
 
