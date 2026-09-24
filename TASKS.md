@@ -20,7 +20,7 @@
   - Installer : `git`, `gh`, `ansible`, `ansible-lint`, `yamllint`, `shellcheck`, `jq`, `pre-commit`, `gitleaks`.
   - **Acceptation** : chaque outil répond à `--version`.
 
-- [ ] **0.4 Création du repo GitHub**
+- [x] **0.4 Création du repo GitHub**
   - `gh auth status`, puis `gh repo create nexicloud-poc --private`.
   - Créer l'arborescence décrite dans `CLAUDE.md`, le `.gitignore` (`.env`, `*.pem`, `*.key`, `.vault_pass`, `backups/*`) et le `.pre-commit-config.yaml` (gitleaks, shellcheck, yamllint).
   - Écrire `tests/lib.sh` (fonctions `pass`, `fail`, `assert_http`, `assert_cmd`) et `tests/run_all.sh`.
