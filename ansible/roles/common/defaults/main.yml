@@ -1,0 +1,14 @@
+---
+common_admin_user: nexiadmin
+common_admin_authorized_keys: []
+common_dns_servers: [10.10.10.101]
+common_dns_search: nexicloud.sio
+common_timezone: Europe/Paris
+common_locales: [en_US.UTF-8]
+common_packages:
+  - ca-certificates
+  - curl
+  - locales
+  - sudo
+  - tzdata
+  - unattended-upgrades

@@ -1,0 +1,13 @@
+---
+# Proxmox rewrites /etc/resolv.conf at each CT start unless this flag exists.
+- name: Tell Proxmox not to manage resolv.conf
+  ansible.builtin.copy:
+    dest: /etc/.pve-ignore.resolv.conf
+    content: "Managed by Ansible (role common)\n"
+    mode: "0644"
+
+- name: Configure the resolver
+  ansible.builtin.template:
+    src: resolv.conf.j2
+    dest: /etc/resolv.conf
+    mode: "0644"

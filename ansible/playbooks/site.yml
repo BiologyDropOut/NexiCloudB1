@@ -1,0 +1,6 @@
+---
+- name: Common baseline for every CT
+  hosts: all
+  become: true
+  roles:
+    - common

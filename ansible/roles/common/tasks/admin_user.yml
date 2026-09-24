@@ -1,0 +1,33 @@
+---
+- name: Create the admin account
+  ansible.builtin.user:
+    name: "{{ common_admin_user }}"
+    shell: /bin/bash
+    groups: [sudo]
+    append: true
+
+- name: Create the admin .ssh directory
+  ansible.builtin.file:
+    path: "/home/{{ common_admin_user }}/.ssh"
+    state: directory
+    owner: "{{ common_admin_user }}"
+    group: "{{ common_admin_user }}"
+    mode: "0700"
+
+- name: Install the admin SSH keys (exclusive list)
+  ansible.builtin.copy:
+    dest: "/home/{{ common_admin_user }}/.ssh/authorized_keys"
+    content: "{{ common_admin_authorized_keys | join('\n') }}\n"
+    owner: "{{ common_admin_user }}"
+    group: "{{ common_admin_user }}"
+    mode: "0600"
+  when: common_admin_authorized_keys | length > 0
+
+- name: Passwordless sudo for the admin account (key-only login)
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ common_admin_user }}"
+    content: "{{ common_admin_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

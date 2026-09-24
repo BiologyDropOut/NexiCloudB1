@@ -71,11 +71,11 @@
 
 ## Phase 3 : Ansible (tag `phase-03-ansible`)
 
-- [ ] **3.1 Contrôleur Ansible**
+- [x] **3.1 Contrôleur Ansible**
   - CT `ansible-01` (CTID 102), ou contrôleur sur le CT de management.
   - Inventaire `ansible/inventory/hosts.yml` avec les groupes `dns`, `corp_web`, `corp_lb`, `shop_web`, `shop_db`, `dev`, `monitoring`.
 
-- [ ] **3.2 Rôle `common`**
+- [x] **3.2 Rôle `common`**
   - Mises à jour, NTP, résolveur = `dns-01`, utilisateur d'admin, durcissement SSH (pas de root, clé uniquement), `unattended-upgrades`.
   - **Acceptation** (`tests/phase-03.sh`) : `ansible all -m ping` est OK, une seconde exécution du playbook donne `changed=0`, et `ansible-lint` passe.
 

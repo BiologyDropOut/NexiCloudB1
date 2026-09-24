@@ -1,0 +1,23 @@
+---
+# First run on a freshly created CT, as root (key injected by create_ct.sh):
+# installs the prerequisites and the admin account. The common role then
+# disables root SSH login, so this playbook only targets new hosts:
+#   ansible.sh ansible-playbook playbooks/bootstrap.yml --limit <host>
+- name: Bootstrap admin access
+  hosts: all:!mgmt
+  gather_facts: false
+  vars:
+    # A play-level variable, because the inventory's ansible_user would
+    # take precedence over the remote_user keyword.
+    ansible_user: root
+  tasks:
+    - name: Install sudo and python3-apt
+      ansible.builtin.apt:
+        name: [sudo, python3-apt]
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the admin account
+      ansible.builtin.include_role:
+        name: common
+        tasks_from: admin_user.yml

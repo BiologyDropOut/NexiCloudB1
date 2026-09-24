@@ -1,0 +1,4 @@
+---
+# dns-01 resolves through its own Unbound.
+common_dns_servers:
+  - 127.0.0.1

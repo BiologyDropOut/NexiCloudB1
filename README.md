@@ -26,6 +26,7 @@ tests/phase-00.sh       # une phase
 
 | Service | Hôte | Adresse | Runbook |
 |---|---|---|---|
+| Contrôleur Ansible | `ansible-01` (102) | `10.10.10.102`, lancé depuis le host avec `infra/proxmox/ansible.sh` | [`docs/runbooks/ansible.md`](docs/runbooks/ansible.md) |
 | DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53` (interne), `192.168.1.222:53` (réseau maison, vue dédiée) | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
 
 Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`infra/proxmox/nat/`](infra/proxmox/nat/README.md). Plan complet : [`docs/ip-plan.md`](docs/ip-plan.md).

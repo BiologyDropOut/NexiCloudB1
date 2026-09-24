@@ -1,0 +1,23 @@
+---
+# NTP: an LXC container cannot set the clock (no CAP_SYS_TIME). All CTs use
+# the host clock, synchronised by chrony (infra/proxmox/setup_time.sh).
+- name: Set the timezone
+  ansible.builtin.file:
+    src: "/usr/share/zoneinfo/{{ common_timezone }}"
+    dest: /etc/localtime
+    state: link
+    force: true
+
+- name: Record the timezone name
+  ansible.builtin.copy:
+    dest: /etc/timezone
+    content: "{{ common_timezone }}\n"
+    mode: "0644"
+
+- name: Enable locales
+  ansible.builtin.lineinfile:
+    path: /etc/locale.gen
+    regexp: "^#? *{{ item | regex_escape }} "
+    line: "{{ item }} UTF-8"
+  loop: "{{ common_locales }}"
+  notify: Generate locales

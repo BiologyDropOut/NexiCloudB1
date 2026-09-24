@@ -4,8 +4,9 @@
 # Usage: create_ct.sh <ctid> <hostname> <ram_mb> <disk_gb> [options]
 #   --cores N            vCPU count                                  [1]
 #   --features LIST      LXC features, e.g. nesting=1,keyctl=1       [nesting=1]
-#   --nameserver IP      DNS resolver                                [1.1.1.1]
-#   --ssh-key FILE       public key injected for root                [/root/.ssh/id_rsa.pub]
+#   --nameserver IP      DNS resolver                                [10.10.10.101]
+#   --ssh-key FILE       public keys injected for root
+#                        [infra/proxmox/files/authorized_keys, else /root/.ssh/id_rsa.pub]
 #   --template VOLID     LXC template             [local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst]
 #   --no-start           do not start the CT after creation
 #
@@ -30,14 +31,17 @@ STORAGE="local-lvm"
 
 cores=1
 features="nesting=1"
-nameserver="1.1.1.1"
-ssh_key_file="/root/.ssh/id_rsa.pub"
+nameserver="10.10.10.101"
+REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# Host key + Ansible controller key (written by bootstrap_ansible.sh).
+ssh_key_file="$REPO_ROOT/infra/proxmox/files/authorized_keys"
+[[ -s "$ssh_key_file" ]] || ssh_key_file="/root/.ssh/id_rsa.pub"
 template="local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"
 start=1
 
 log() { printf '[create_ct] %s\n' "$*"; }
 die() { printf '[create_ct] ERROR: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
 (( $# >= 4 )) || usage
 ctid=$1 hostname=$2 ram=$3 disk=$4

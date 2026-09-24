@@ -1,0 +1,21 @@
+---
+- name: Packages
+  ansible.builtin.import_tasks: packages.yml
+
+- name: Admin account
+  ansible.builtin.import_tasks: admin_user.yml
+
+- name: Time and locales
+  ansible.builtin.import_tasks: time_locale.yml
+
+- name: DNS resolver
+  ansible.builtin.import_tasks: resolver.yml
+
+- name: SSH hardening
+  ansible.builtin.import_tasks: ssh.yml
+
+- name: Automatic security updates
+  ansible.builtin.import_tasks: unattended_upgrades.yml
+
+- name: Memory (LXC)
+  ansible.builtin.import_tasks: memory.yml

@@ -1,0 +1,13 @@
+---
+# Administration account used by Ansible and by humans (sudo, SSH key only).
+common_admin_user: nexiadmin
+common_admin_authorized_keys:
+  - "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../infra/proxmox/files/authorized_keys') }}"
+
+common_dns_servers:
+  - 10.10.10.101
+common_dns_search: nexicloud.sio
+common_timezone: Europe/Paris
+common_locales:
+  - en_US.UTF-8
+  - fr_FR.UTF-8

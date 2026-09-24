@@ -1,0 +1,7 @@
+---
+# Debian 13 mounts /tmp as tmpfs, which is charged to the CT memory limit
+# (the budget is tight, docs/00-audit.md). Keep /tmp on disk from next boot.
+- name: Mask tmp.mount
+  ansible.builtin.systemd_service:
+    name: tmp.mount
+    masked: true
