@@ -64,11 +64,11 @@ Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée
 
 | Port hôte | Destination | Service | Mise en place |
 |---|---|---|---|
-| 80/tcp | 10.10.10.110:80 | Corporate et boutique en HTTP (redirection 301 vers HTTPS en phase 10) | 4.2 ⚠️ |
+| 80/tcp | 10.10.10.110:80 | Corporate et boutique en HTTP (redirection 301 vers HTTPS en phase 10) | 4.2 ⚠️ validé |
 | 443/tcp | 10.10.10.110:443 | Corporate et boutique en HTTPS | 10.1 ⚠️ |
 | 53/udp et 53/tcp | 10.10.10.101:53 | DNS pour le réseau maison `192.168.1.0/24` (vue « maison » d'Unbound, écart validé au critère 2.1, voir `docs/runbooks/dns.md`) | 2.1 bis ⚠️ validé |
 | 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ validé |
-| 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP) | 4.2 ⚠️ |
+| 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP), protégée par mot de passe | 4.2 ⚠️ validé |
 | 12123/tcp | 10.10.10.131:3000 | Gitea, web | 6.1 ⚠️ |
 | 31913/tcp | 10.10.10.131:22 | Gitea, clone et push en SSH | 6.1 ⚠️ |
 | 32473/tcp | 10.10.10.133:80 | Staging | 7.1 ⚠️ |

@@ -87,11 +87,11 @@
 
 ## Phase 4 : Site Corporate haute disponibilité (tag `phase-04-corporate`)
 
-- [ ] **4.1 Trois backends Nginx** (`corp-web-01..03`, CTID 111-113)
+- [x] **4.1 Trois backends Nginx** (`corp-web-01..03`, CTID 111-113)
   - Pages statiques, avec un en-tête `X-Backend: <hostname>` pour pouvoir tracer la répartition.
   - Réglages de performance : gzip, cache navigateur, `worker_connections`.
 
-- [ ] **4.2 Deux load-balancers HAProxy + Keepalived** (`corp-lb-01..02`, CTID 115-116)
+- [x] **4.2 Deux load-balancers HAProxy + Keepalived** (`corp-lb-01..02`, CTID 115-116)
   - Répartition round-robin avec health checks, page de stats, et IP virtuelle `10.10.10.110` en VRRP.
   - Redirection de port du host vers la VIP (⚠️).
   - **Acceptation** (`tests/phase-04.sh`) :

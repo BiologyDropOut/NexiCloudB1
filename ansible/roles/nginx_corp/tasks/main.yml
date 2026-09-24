@@ -1,0 +1,55 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Main configuration (workers, gzip, real client IP)
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Corporate site
+  ansible.builtin.template:
+    src: corporate.conf.j2
+    dest: /etc/nginx/sites-available/corporate
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable the corporate site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/corporate
+    dest: /etc/nginx/sites-enabled/corporate
+    state: link
+  notify: Reload nginx
+
+- name: Disable the default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Site content directory
+  ansible.builtin.file:
+    path: "{{ nginx_corp_root }}"
+    state: directory
+    mode: "0755"
+
+- name: Static content
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ nginx_corp_root }}/{{ item }}"
+    mode: "0644"
+  loop: [index.html, style.css]
+
+- name: Check the configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable and start Nginx
+  ansible.builtin.systemd_service:
+    name: nginx
+    enabled: true
+    state: started

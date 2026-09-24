@@ -1,0 +1,44 @@
+# {{ ansible_managed }}
+global
+    log /dev/log local0
+    maxconn {{ haproxy_maxconn }}
+    user haproxy
+    group haproxy
+    daemon
+    stats socket /run/haproxy/admin.sock mode 660 level admin
+
+defaults
+    mode http
+    log global
+    option httplog
+    option dontlognull
+    option forwardfor
+    # A stopped CT does not answer at all: fail fast, then retry on another
+    # server, so that losing a backend does not produce client errors.
+    timeout connect 1s
+    timeout client 30s
+    timeout server 30s
+    retries 2
+    option redispatch 1
+
+frontend fe_http
+    bind :80
+    default_backend be_corp_web
+
+backend be_corp_web
+    balance roundrobin
+    option httpchk
+    http-check send meth GET uri /health
+    http-check expect status 200
+    default-server inter 1s fall 2 rise 2
+{% for host in haproxy_corp_backends %}
+    server {{ host }} {{ hostvars[host].ansible_host }}:80 check
+{% endfor %}
+
+listen stats
+    bind :{{ haproxy_stats_port }}
+    stats enable
+    stats uri /
+    stats refresh 5s
+    stats show-node
+    stats auth {{ haproxy_stats_user }}:{{ haproxy_stats_password }}

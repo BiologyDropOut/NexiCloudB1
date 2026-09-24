@@ -10,3 +10,6 @@
   become: true
   roles:
     - unbound
+
+- name: Corporate site
+  ansible.builtin.import_playbook: corporate.yml

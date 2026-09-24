@@ -1,0 +1,5 @@
+---
+nginx_corp_root: /var/www/corporate
+nginx_corp_worker_connections: 1024
+# Load-balancers allowed to set the client IP (X-Forwarded-For).
+nginx_corp_trusted_proxies: "{{ groups['corp_lb'] | map('extract', hostvars, 'ansible_host') | list }}"

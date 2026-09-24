@@ -23,6 +23,12 @@ Mises à jour (`apt upgrade safe`), paquets de base, compte `nexiadmin`, fuseau 
 
 **NTP** : un CT LXC ne peut pas régler l'horloge. Tous utilisent celle du host, synchronisée par chrony avec `makestep 1 -1` (`infra/proxmox/setup_time.sh`), car le node est une VM VirtualBox qui peut prendre plusieurs minutes de retard après une mise en veille.
 
+## Secrets (ansible-vault)
+
+- Fichier chiffré : `ansible/group_vars/all/vault.yml` (variables `vault_*`).
+- Mot de passe : `/root/.config/nexicloud/vault_pass` sur le host (lien `/root/.vault_pass`) et `~/.vault_pass` sur `ansible-01`. Il n'est jamais dans Git. **Le sauvegarder hors du node** : sans lui, le vault est illisible.
+- Modifier, depuis le host : `cd ansible && ansible-vault edit group_vars/all/vault.yml`, puis commit.
+
 ## Accès de secours
 
 Si SSH est cassé (clé perdue, sshd mal configuré), passer par le host : `pct enter <ctid>`, ou `pct exec <ctid> -- <commande>`.

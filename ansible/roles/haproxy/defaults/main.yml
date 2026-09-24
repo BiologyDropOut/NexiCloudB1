@@ -1,0 +1,7 @@
+---
+haproxy_stats_port: 8404
+haproxy_stats_user: admin
+haproxy_stats_password: "{{ vault_haproxy_stats_password }}"
+haproxy_maxconn: 4096
+# Corporate backends: every host of the corp_web group.
+haproxy_corp_backends: "{{ groups['corp_web'] }}"

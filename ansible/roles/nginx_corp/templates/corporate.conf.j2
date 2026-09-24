@@ -1,0 +1,29 @@
+# {{ ansible_managed }}
+server {
+    listen 80 default_server;
+    server_name www.nexicloud.sio _;
+    root {{ nginx_corp_root }};
+    index index.html;
+
+    # Identifies the backend that served the request (load-balancing tests).
+    add_header X-Backend $hostname always;
+
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        add_header X-Backend $hostname always;
+        return 200 "ok\n";
+    }
+
+    # Static assets: long browser cache.
+    location ~* \.(css|js|png|jpe?g|gif|svg|ico|woff2?)$ {
+        expires 7d;
+        add_header Cache-Control "public";
+        add_header X-Backend $hostname always;
+    }
+
+    location / {
+        expires 5m;
+        try_files $uri $uri/ =404;
+    }
+}

@@ -1,0 +1,36 @@
+# {{ ansible_managed }}
+global_defs {
+    router_id {{ inventory_hostname }}
+    # VRRPv3 allows sub-second adverts: failover in about 2 s (task 4.2: < 5 s).
+    vrrp_version 3
+    enable_script_security
+    script_user root
+}
+
+# The VIP only stays on a node whose HAProxy is running.
+vrrp_script chk_haproxy {
+    script "/usr/bin/systemctl is-active --quiet haproxy"
+    interval 1
+    fall 2
+    rise 2
+}
+
+vrrp_instance VI_CORP {
+    state BACKUP
+    interface {{ keepalived_interface }}
+    virtual_router_id {{ keepalived_router_id }}
+    priority {{ keepalived_priority }}
+    advert_int {{ keepalived_advert_int }}
+    unicast_src_ip {{ ansible_host }}
+    unicast_peer {
+{% for peer in keepalived_peers %}
+        {{ peer }}
+{% endfor %}
+    }
+    virtual_ipaddress {
+        {{ keepalived_vip }} dev {{ keepalived_interface }}
+    }
+    track_script {
+        chk_haproxy
+    }
+}
