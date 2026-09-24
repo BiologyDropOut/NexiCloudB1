@@ -1,0 +1,21 @@
+---
+# Hooks use the tools installed on the host by infra/proxmox/install_tools.sh,
+# so no hook repository has to be fetched.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secrets in staged changes)
+        entry: gitleaks protect --staged --redact --verbose
+        language: system
+        pass_filenames: false
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck -x
+        language: system
+        types: [shell]
+      - id: yamllint
+        name: yamllint
+        entry: yamllint --strict
+        language: system
+        types: [yaml]

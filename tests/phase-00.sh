@@ -26,4 +26,29 @@ for tool in git gh ansible ansible-lint yamllint shellcheck jq pre-commit; do
 done
 assert_cmd "gitleaks version" gitleaks version
 
+section "0.4 Repo GitHub et arborescence"
+for d in infra/proxmox ansible/inventory ansible/group_vars ansible/roles ansible/playbooks \
+         docker tests backups docs/test-reports docs/runbooks .github/workflows; do
+  assert_cmd "directory $d exists" test -d "$REPO_ROOT/$d"
+done
+for pattern in .env '*.pem' '*.key' .vault_pass 'backups/*'; do
+  assert_cmd ".gitignore contains $pattern" grep -qxF -- "$pattern" "$REPO_ROOT/.gitignore"
+done
+for fn in pass fail assert_http assert_cmd; do
+  assert_cmd "tests/lib.sh defines $fn" declare -F "$fn"
+done
+assert_cmd "tests/run_all.sh is executable" test -x "$REPO_ROOT/tests/run_all.sh"
+assert_cmd "pre-commit run --all-files passes" \
+  bash -c "cd '$REPO_ROOT' && pre-commit run --all-files"
+assert_cmd "gh repo view responds" \
+  gh repo view BiologyDropOut/NexiCloudB1 --json visibility
+assert_cmd "GitHub repo is private" \
+  bash -c "gh repo view BiologyDropOut/NexiCloudB1 --json visibility -q .visibility | grep -qx PRIVATE"
+remote_head=$(git -C "$REPO_ROOT" ls-remote origin refs/heads/main | cut -f1)
+if [[ -n "$remote_head" ]] && git -C "$REPO_ROOT" merge-base --is-ancestor "$remote_head" HEAD; then
+  pass "push visible on GitHub (origin/main = ${remote_head:0:7})"
+else
+  fail "push visible on GitHub"
+fi
+
 summary
