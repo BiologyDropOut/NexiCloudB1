@@ -47,11 +47,11 @@
   - Ajouter le MASQUERADE dans un fichier de règles séparé, sans écraser celles du professeur.
   - **Acceptation** : `ip a show vmbr1` est UP, l'IP forwarding est actif, et les règles du professeur sont toujours présentes.
 
-- [ ] **1.3 Script de création de CT**
+- [x] **1.3 Script de création de CT**
   - `infra/proxmox/create_ct.sh <ctid> <hostname> <ram> <disk> [options]` : template Debian 13 (écart validé, voir `docs/00-audit.md`), unprivileged, clé SSH injectée, IP selon le plan.
   - **Acceptation** : le script passe `shellcheck`. Il est idempotent : si le CT existe déjà, il ne fait rien et sort avec le code 0.
 
-- [ ] **1.4 CT de test (CTID 100)**
+- [x] **1.4 CT de test (CTID 100)**
   - **Acceptation** (`tests/phase-01.sh`) : depuis le CT, ping de la passerelle, ping de 1.1.1.1, `apt update` qui passe, et une redirection de port depuis le host qui atteint le CT.
 
 ---

@@ -55,4 +55,12 @@ fi
 #    any other rule (Tailscale, proxmox-firewall).
 export PORTFW_WAN_IF="$WAN_IF" PORTFW_LAN_NETS="$LAN_NET"
 run "$PORTFW" setup
+
+# 4. Port forwards declared in the versioned list (idempotent: an existing rule
+#    for the same destination is rewritten with the same host port).
+while read -r proto dest_ip dest_port host_port _; do
+  [[ -z "$proto" || "$proto" == \#* ]] && continue
+  run "$PORTFW" -y add "$proto" "$dest_ip" "$dest_port" "$host_port"
+done < "$REPO_ROOT/infra/proxmox/nat/port-forwards.list"
+
 run "$PORTFW" apply

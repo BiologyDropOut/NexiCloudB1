@@ -27,5 +27,5 @@ tests/phase-00.sh       # une phase
 | Phase | État |
 |---|---|
 | 0 : Initialisation | ✅ terminée (tag `phase-00-init`) |
-| 1 : Réseau | 🟡 en cours |
+| 1 : Réseau | ✅ terminée (tag `phase-01-network`) |
 | 2 à 12 | ⬜ à faire |

@@ -54,4 +54,30 @@ done
 assert_cmd "vmbr0 still 192.168.1.222/24" bash -c "ip -br addr show vmbr0 | grep -qw '192.168.1.222/24'"
 assert_cmd "default route still via vmbr0" bash -c "ip route show default | grep -q 'dev vmbr0'"
 
+section "1.3 Script de création de CT"
+create_ct="$REPO_ROOT/infra/proxmox/create_ct.sh"
+assert_cmd "create_ct.sh passes shellcheck" shellcheck -x "$create_ct"
+assert_cmd "create_ct.sh is idempotent on an existing CT (exit 0)" "$create_ct" 100 test-01 512 8
+assert_cmd "create_ct.sh rejects a CTID outside 100-149" bash -c "! '$create_ct' 99 x 512 8"
+
+section "1.4 CT de test (CTID 100)"
+ct=100
+assert_cmd "CT $ct is running" bash -c "pct status $ct | grep -q running"
+assert_cmd "CT $ct is unprivileged" bash -c "pct config $ct | grep -qx 'unprivileged: 1'"
+assert_cmd "CT $ct is in pool nexicloud" \
+  bash -c "pvesh get /pools/nexicloud --output-format json | jq -e '.members[] | select(.vmid == $ct)'"
+assert_cmd "CT $ct runs Debian 13" pct exec "$ct" -- grep -q '^13\.' /etc/debian_version
+assert_cmd "CT $ct pings its gateway 10.10.10.1" pct exec "$ct" -- ping -c1 -W2 10.10.10.1
+assert_cmd "CT $ct pings 1.1.1.1 (NAT)" pct exec "$ct" -- ping -c1 -W3 1.1.1.1
+assert_cmd "CT $ct: apt update succeeds" pct exec "$ct" -- apt-get -qq update
+# Port forward: the SSH host key seen on 192.168.1.222:24132 must be the CT's
+# own key. Does not depend on root login being allowed (phase 3 disables it).
+fwd_key=$(ssh-keyscan -T 5 -t ed25519 -p 24132 192.168.1.222 2>/dev/null | awk '!/^#/ {print $3}')
+ct_key=$(pct exec "$ct" -- cat /etc/ssh/ssh_host_ed25519_key.pub | awk '{print $2}')
+if [[ -n "$fwd_key" && "$fwd_key" == "$ct_key" ]]; then
+  pass "host port 24132 reaches CT $ct SSH (same host key)"
+else
+  fail "host port 24132 reaches CT $ct SSH (got '${fwd_key:0:20}', expected '${ct_key:0:20}')"
+fi
+
 summary
