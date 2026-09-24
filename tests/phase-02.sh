@@ -47,13 +47,46 @@ if [[ "$status" == "status: NXDOMAIN" ]]; then pass "unknown name in $ZONE -> NX
 got=$(pct exec 100 -- dig @"$DNS" +short "git.$ZONE" 2>/dev/null | head -n1)
 if [[ "$got" == 10.10.10.131 ]]; then pass "query from test-01 (internal network) answered"; else fail "query from test-01 -> '$got'"; fi
 
-# Clients outside 10.10.10.0/24 are refused (source addresses of the host on
-# the other networks, routed through vmbr1 without NAT).
-for src in 192.168.1.222 172.16.1.1; do
-  status=$(dig @"$DNS" -b "$src" +tries=1 +time=3 "www.$ZONE" 2>/dev/null | grep -oE 'status: [A-Z]+' || true)
-  if [[ "$status" == "status: REFUSED" ]]; then pass "query from $src (outside) REFUSED"; else fail "query from $src -> '${status:-no answer}'"; fi
+# Clients outside the trusted networks are refused: vmbr2 directly, and the
+# Tailscale IP of the host (goes through the port 53 forward, source kept).
+dns_status() { dig "$@" +tries=1 +time=3 2>/dev/null | grep -oE 'status: [A-Z]+' || true; }
+status=$(dns_status @"$DNS" -b 172.16.1.1 "www.$ZONE")
+if [[ "$status" == "status: REFUSED" ]]; then pass "query from 172.16.1.1 (vmbr2) REFUSED"; else fail "query from 172.16.1.1 -> '${status:-no answer}'"; fi
+ts_ip=$(ip -4 -br addr show tailscale0 2>/dev/null | awk '{print $3}' | cut -d/ -f1 || true)
+if [[ -n "$ts_ip" ]]; then
+  status=$(dns_status @"$ts_ip" -b "$ts_ip" "www.$ZONE")
+  if [[ "$status" == "status: REFUSED" ]]; then pass "query from Tailscale $ts_ip REFUSED"; else fail "query from Tailscale $ts_ip -> '${status:-no answer}'"; fi
+fi
+assert_cmd "Unbound ACL allows only localhost, 10.10.10.0/24 and 192.168.1.0/24" bash -c \
+  "[[ \$(pct exec 101 -- grep -hE '^[[:space:]]*access-control:.* allow' /etc/unbound/unbound.conf.d/nexicloud.conf | awk '{print \$2}' | sort | tr '\n' ' ') == '10.10.10.0/24 127.0.0.0/8 192.168.1.0/24 ' ]]"
+assert_cmd "no open resolver: 0.0.0.0/0 is refused" \
+  pct exec 101 -- grep -qE '^[[:space:]]*access-control: 0\.0\.0\.0/0 refuse' /etc/unbound/unbound.conf.d/nexicloud.conf
+
+section "2.1 bis Vue « maison » (192.168.1.0/24 via 192.168.1.222:53)"
+# A query sent by the host to 192.168.1.222 keeps 192.168.1.222 as source:
+# it is seen by dns-01 exactly like a home LAN client.
+HOME_DNS=192.168.1.222
+for proto in "" +tcp; do
+  for name in www boutique git staging monitor; do
+    got=$(dig @"$HOME_DNS" $proto +short +tries=1 +time=3 "$name.$ZONE" 2>/dev/null | head -n1)
+    if [[ "$got" == "$HOME_DNS" ]]; then pass "home ${proto:-+udp}: $name.$ZONE -> $got"; else fail "home ${proto:-+udp}: $name.$ZONE -> '$got' (expected $HOME_DNS)"; fi
+  done
 done
-assert_cmd "DNS port 53 is not forwarded from the host" \
-  bash -c "! nft list chain ip portfw portfw | grep -qE 'dport 53 '"
+for name in shop-db-master dns-01 ci; do
+  status=$(dns_status @"$HOME_DNS" "$name.$ZONE")
+  if [[ "$status" == "status: NXDOMAIN" ]]; then pass "home: internal name $name.$ZONE not disclosed (NXDOMAIN)"; else fail "home: $name.$ZONE -> '$status'"; fi
+done
+status=$(dns_status @"$HOME_DNS" -x 10.10.10.121)
+if [[ "$status" == "status: NXDOMAIN" ]]; then pass "home: internal reverse zone not disclosed"; else fail "home: PTR 10.10.10.121 -> '$status'"; fi
+got=$(dig @"$HOME_DNS" +short +tries=1 +time=3 debian.org 2>/dev/null | head -n1)
+if [[ "$got" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then pass "home: recursion for external names (debian.org -> $got)"; else fail "home: debian.org -> '$got'"; fi
+got=$(pct exec 100 -- dig @"$DNS" +short "www.$ZONE" 2>/dev/null | head -n1)
+if [[ "$got" == 10.10.10.110 ]]; then pass "internal clients still get the internal view (www -> $got)"; else fail "internal view broken: www -> '$got'"; fi
+for proto in udp tcp; do
+  assert_cmd "host port 53/$proto forwarded to dns-01 only" \
+    bash -c "nft list chain ip portfw portfw | grep -q '$proto dport 53 dnat to 10.10.10.101:53'"
+done
+assert_cmd "DNAT never applies to loopback (host local resolvers safe)" \
+  bash -c "nft list chain ip portfw output | grep -q 'ip daddr != 127.0.0.0/8 jump portfw'"
 
 summary

@@ -26,7 +26,7 @@ tests/phase-00.sh       # une phase
 
 | Service | Hôte | Adresse | Runbook |
 |---|---|---|---|
-| DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53`, réseau interne uniquement | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
+| DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53` (interne), `192.168.1.222:53` (réseau maison, vue dédiée) | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
 
 Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`infra/proxmox/nat/`](infra/proxmox/nat/README.md). Plan complet : [`docs/ip-plan.md`](docs/ip-plan.md).
 

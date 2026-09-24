@@ -66,13 +66,14 @@ Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée
 |---|---|---|---|
 | 80/tcp | 10.10.10.110:80 | Corporate et boutique en HTTP (redirection 301 vers HTTPS en phase 10) | 4.2 ⚠️ |
 | 443/tcp | 10.10.10.110:443 | Corporate et boutique en HTTPS | 10.1 ⚠️ |
-| 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ |
+| 53/udp et 53/tcp | 10.10.10.101:53 | DNS pour le réseau maison `192.168.1.0/24` (vue « maison » d'Unbound, écart validé au critère 2.1, voir `docs/runbooks/dns.md`) | 2.1 bis ⚠️ validé |
+| 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ validé |
 | 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP) | 4.2 ⚠️ |
 | 12123/tcp | 10.10.10.131:3000 | Gitea, web | 6.1 ⚠️ |
 | 31913/tcp | 10.10.10.131:22 | Gitea, clone et push en SSH | 6.1 ⚠️ |
 | 32473/tcp | 10.10.10.133:80 | Staging | 7.1 ⚠️ |
 | 14633/tcp | 10.10.10.141:3000 | Grafana | 8.1 ⚠️ |
 
-**Ports non exposés** (accessibles uniquement depuis `10.10.10.0/24`) : DNS 53 (le test 2.1 vérifie le refus depuis l'extérieur), MariaDB 3306, PHP-FPM, exporters Prometheus, Prometheus 9090 et Alertmanager 9093. Les backends Nginx ne sont joignables que via HAProxy.
+**Ports non exposés** (accessibles uniquement depuis `10.10.10.0/24`) : MariaDB 3306, PHP-FPM, exporters Prometheus, Prometheus 9090 et Alertmanager 9093. Les backends Nginx ne sont joignables que via HAProxy.
 
 **Ports déjà utilisés par le host**, à ne jamais rediriger (le script les refuse) : 22 (SSH), 111 (rpcbind), 3128 (spiceproxy), 8006 (interface Proxmox), ainsi que 25 et 85, qui n'écoutent qu'en local.

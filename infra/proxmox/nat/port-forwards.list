@@ -4,3 +4,5 @@
 #
 # proto  dest_ip        dest_port  host_port  # comment
 tcp      10.10.10.100   22         24132      # test-01 SSH (task 1.4)
+udp      10.10.10.101   53         53         # dns-01 for the home LAN (Unbound "home" view)
+tcp      10.10.10.101   53         53         # dns-01 for the home LAN (large answers)

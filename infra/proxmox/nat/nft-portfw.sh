@@ -13,7 +13,7 @@
 #      exécute `nft flush ruleset`.
 #    - Le MASQUERADE est limité aux réseaux internes sortant par le WAN.
 #    - Le DNAT ne s'applique qu'au trafic destiné au host lui-même
-#      (`fib daddr type local`), et fonctionne aussi depuis le host (chaîne
+#      (`fib daddr type local`, hors loopback), et fonctionne aussi depuis le host (chaîne
 #      output) et depuis un CT vers l'IP publique (hairpin NAT).
 #
 #  Usage :
@@ -232,13 +232,13 @@ table ip ${NFT_TABLE} {
     # Trafic entrant (WAN, Tailscale, CT) destiné à une IP du host
     chain prerouting {
         type nat hook prerouting priority dstnat; policy accept;
-        fib daddr type local jump portfw
+        fib daddr type local ip daddr != 127.0.0.0/8 jump portfw
     }
 
     # Trafic émis par le host lui-même vers l'une de ses IP (tests depuis le host)
     chain output {
         type nat hook output priority -100; policy accept;
-        fib daddr type local jump portfw
+        fib daddr type local ip daddr != 127.0.0.0/8 jump portfw
     }
 
     chain postrouting {

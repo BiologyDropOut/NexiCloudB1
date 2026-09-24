@@ -65,6 +65,7 @@
     - `dig @10.10.10.101 www.nexicloud.sio +short` renvoie l'IP prévue ;
     - `dig @10.10.10.101 debian.org +short` renvoie une IP ;
     - le DNS refuse les requêtes venant de l'extérieur du réseau interne.
+  - Écart validé (2026-09-24) : le réseau maison `192.168.1.0/24` est autorisé via `192.168.1.222:53`, avec une vue dédiée (voir `docs/runbooks/dns.md`).
 
 ---
 

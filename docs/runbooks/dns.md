@@ -5,15 +5,35 @@
 | Service | Unbound, sur `10.10.10.101:53` (UDP et TCP) |
 | Zone locale | `nexicloud.sio`, statique : elle ne fuit jamais vers l'extérieur |
 | Résolution externe | Forwarding vers 1.1.1.1 et 9.9.9.9 |
-| Clients autorisés | `10.10.10.0/24` et localhost. Tous les autres reçoivent REFUSED |
+| Clients autorisés | `10.10.10.0/24` et localhost (vue interne). `192.168.1.0/24` (vue « maison »). Tous les autres reçoivent REFUSED (vmbr2, Tailscale, Internet) |
 | Configuration | `infra/proxmox/files/dns-01/nexicloud.conf` (poussée dans `/etc/unbound/unbound.conf.d/`) |
 | Déploiement | `infra/proxmox/provision_dns.sh` (idempotent). Rôle Ansible `unbound` à partir de la tâche 3.3 |
 | Tests | `tests/phase-02.sh` |
 
+## Accès depuis le réseau maison (vue « maison »)
+
+**Décision validée par l'utilisateur le 2026-09-24.** C'est un écart au critère 2.1 (« le DNS refuse les requêtes venant de l'extérieur du réseau interne ») : le réseau maison `192.168.1.0/24` est considéré comme un réseau de confiance.
+
+- Le host redirige `192.168.1.222:53` (UDP et TCP) vers `10.10.10.101:53` (`infra/proxmox/nat/port-forwards.list`). La source n'est pas NATée, donc Unbound voit l'IP réelle du client.
+- Les clients `192.168.1.0/24` reçoivent la vue `home`. Seuls les services exposés (`www`, `boutique`, `git`, `staging`, `monitor`) existent, et ils pointent tous vers `192.168.1.222`. Les noms des CT internes et la zone inverse `10.10.10.x` répondent NXDOMAIN : la topologie interne n'est pas divulguée. Les autres domaines sont résolus normalement.
+- Les CT continuent de recevoir les IP internes `10.10.10.x`.
+- Pas de résolveur ouvert : `0.0.0.0/0 refuse`. Tailscale et vmbr2 sont refusés (vérifié par `tests/phase-02.sh`). Ne **jamais** rediriger le port 53 depuis Internet sur la box.
+
+Configuration côté maison, en transfert conditionnel (recommandé : le reste du réseau maison ne dépend pas du PoC) :
+
+| DNS maison | Réglage |
+|---|---|
+| Pi-hole | Fichier `/etc/dnsmasq.d/05-nexicloud.conf` : `server=/nexicloud.sio/192.168.1.222`, puis `pihole restartdns` |
+| dnsmasq / OpenWrt | `server=/nexicloud.sio/192.168.1.222` |
+| AdGuard Home | Settings → DNS settings → Upstream : `[/nexicloud.sio/]192.168.1.222` |
+| Poste isolé (test) | DNS de la carte réseau = `192.168.1.222` (tout est résolu, mais le poste dépend alors du PVE) |
+
+Vérification depuis un PC de la maison : `nslookup www.nexicloud.sio 192.168.1.222` doit répondre `192.168.1.222`.
+
 ## Ajouter ou modifier un enregistrement
 
 1. Mettre à jour `docs/ip-plan.md` (source de vérité).
-2. Ajouter les lignes `local-data` (A) et `local-data-ptr` (PTR) dans `nexicloud.conf`.
+2. Ajouter les lignes `local-data` (A) et `local-data-ptr` (PTR) dans `nexicloud.conf`. S'il s'agit d'un service exposé par une redirection de port, l'ajouter aussi dans la vue `home` (avec l'IP `192.168.1.222`).
 3. Lancer `infra/proxmox/provision_dns.sh`. Il pousse le fichier, lance `unbound-checkconf`, puis redémarre Unbound seulement si le fichier a changé.
 4. Lancer `tests/phase-02.sh`, qui vérifie que chaque CT du plan résout dans les deux sens.
 
