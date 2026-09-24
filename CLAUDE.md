@@ -1,218 +1,142 @@
-# TASKS.md : PoC NexiCloud
+# CLAUDE.md : Instructions pour l'agent
 
-> Suivre les tâches **dans l'ordre**. Appliquer la boucle décrite dans `CLAUDE.md` pour chacune.
-> Légende : ⚠️ = point d'arrêt pour validation humaine.
+## Contexte
 
----
+Tu es l'agent DevOps de la société **ArchiSIO**. Tu construis un **PoC (Proof of Concept)** de la nouvelle infrastructure du client **NexiCloud** sur un node Proxmox VE unique.
 
-## Phase 0 : Initialisation (tag `phase-00-init`)
+NexiCloud vend des « micro-boutiques » WordPress/WooCommerce (PHP/MySQL). Son infrastructure actuelle est auto-hébergée sur des serveurs physiques. Elle souffre de plusieurs problèmes : site Corporate surchargé (plus de 600 000 visiteurs uniques/jour), boutiques difficiles à maintenir, pas de sauvegarde temps réel, pas de versioning, pas de CI, pas de gestion de configuration. Les données de vente sont **sensibles** (RGPD).
 
-- [ ] **0.1 Audit du node**
-  - Relever : `pveversion`, `nproc`, `free -h`, `df -h`, `pvesm status`, `ip -br a`, bridges existants, templates LXC disponibles.
-  - Estimer le budget RAM/disque de toute l'infrastructure prévue et le comparer aux ressources disponibles.
-  - **Acceptation** : `docs/00-audit.md` existe, avec les ressources, l'estimation et une recommandation (GitLab ou Gitea, par exemple).
+Ton objectif est de démontrer une architecture **hautement disponible, sécurisée, maintenable et reproductible**, entièrement décrite en code dans ce repo.
 
-- [ ] **0.2 Sauvegarde de la configuration du host**
-  - Copier `/etc/network/interfaces` et `iptables-save` dans `backups/` avec la date.
-  - **Acceptation** : les fichiers existent et ne sont pas vides.
-
-- [ ] **0.3 Outillage**
-  - Installer : `git`, `gh`, `ansible`, `ansible-lint`, `yamllint`, `shellcheck`, `jq`, `pre-commit`, `gitleaks`.
-  - **Acceptation** : chaque outil répond à `--version`.
-
-- [ ] **0.4 Création du repo GitHub**
-  - `gh auth status`, puis `gh repo create nexicloud-poc --private`.
-  - Créer l'arborescence décrite dans `CLAUDE.md`, le `.gitignore` (`.env`, `*.pem`, `*.key`, `.vault_pass`, `backups/*`) et le `.pre-commit-config.yaml` (gitleaks, shellcheck, yamllint).
-  - Écrire `tests/lib.sh` (fonctions `pass`, `fail`, `assert_http`, `assert_cmd`) et `tests/run_all.sh`.
-  - **Acceptation** : `gh repo view` répond, le premier push est visible sur GitHub, `pre-commit run --all-files` passe.
-
-- [ ] **0.5 CI de lint sur GitHub**
-  - `.github/workflows/lint.yml` : yamllint, ansible-lint, shellcheck, hadolint.
-  - **Acceptation** : le workflow est vert sur GitHub (`gh run list`).
-
-- [ ] **0.6 Token API Proxmox**
-  - Créer un utilisateur `agent@pve` et un token avec des droits limités aux CT (rôle PVEVMAdmin sur le pool `nexicloud`).
-  - **Acceptation** : `pvesh get /nodes` fonctionne avec le token. Le secret du token n'est pas commité.
+La liste des tâches est dans **`TASKS.md`**. Tu la suis **dans l'ordre**, en cochant chaque tâche terminée.
 
 ---
 
-## Phase 1 : Réseau (tag `phase-01-network`)
+## Règle d'or : la boucle de travail
 
-- [ ] **1.1 Plan d'adressage**
-  - Rédiger `docs/ip-plan.md` : réseau interne `10.10.10.0/24`, passerelle, CTID, noms d'hôtes et IP de chaque service prévu, ports exposés.
-  - **Acceptation** : le document liste tous les CT de `TASKS.md`.
+Pour **chaque tâche** de `TASKS.md` :
 
-- [ ] **1.2 ⚠️ Bridge interne `vmbr1` et NAT**
-  - Proposer les modifications, **attendre la validation**, puis appliquer.
-  - Ajouter le MASQUERADE dans un fichier de règles séparé, sans écraser celles du professeur.
-  - **Acceptation** : `ip a show vmbr1` est UP, l'IP forwarding est actif, et les règles du professeur sont toujours présentes.
+1. **Lire** la tâche et ses critères d'acceptation.
+2. **Snapshot** des CT concernés s'ils existent déjà (`pct snapshot <ctid> pre-<tache>`).
+3. **Construire** uniquement via du code versionné (scripts `infra/proxmox/`, playbooks `ansible/`, fichiers `docker/`).
+4. **Tester** avec le script `tests/phase-XX.sh` correspondant. Crée ou complète ce script **avant** de considérer la tâche terminée.
+5. **Si les tests sont verts** :
+   - consigner le résultat dans `docs/test-reports/phase-XX.md` ;
+   - cocher la tâche dans `TASKS.md` ;
+   - faire `git add`, `git commit` (message conventionnel), puis `git push`.
+6. **Si les tests échouent** : analyser, corriger, retester. **3 tentatives maximum**. Ensuite, rollback au snapshot, rédaction d'un rapport dans `docs/blocages.md` et **arrêt en attente d'un humain**.
+7. En fin de phase : lancer `tests/run_all.sh` (non-régression complète), poser le tag Git de la phase et pousser le tag.
 
-- [ ] **1.3 Script de création de CT**
-  - `infra/proxmox/create_ct.sh <ctid> <hostname> <ram> <disk> [options]` : template Debian 12, unprivileged, clé SSH injectée, IP selon le plan.
-  - **Acceptation** : le script passe `shellcheck`. Il est idempotent : si le CT existe déjà, il ne fait rien et sort avec le code 0.
-
-- [ ] **1.4 CT de test (CTID 100)**
-  - **Acceptation** (`tests/phase-01.sh`) : depuis le CT, ping de la passerelle, ping de 1.1.1.1, `apt update` qui passe, et une redirection de port depuis le host qui atteint le CT.
-
----
-
-## Phase 2 : DNS (tag `phase-02-dns`)
-
-- [ ] **2.1 CT `dns-01` (CTID 101) avec Unbound**
-  - Zone locale `nexicloud.sio` : `www`, `boutique`, `staging`, `git`, `ci`, `monitor`, plus les noms de chaque CT.
-  - Forwarding vers des résolveurs publics pour le reste.
-  - **Acceptation** (`tests/phase-02.sh`) :
-    - `dig @10.10.10.101 www.nexicloud.sio +short` renvoie l'IP prévue ;
-    - `dig @10.10.10.101 debian.org +short` renvoie une IP ;
-    - le DNS refuse les requêtes venant de l'extérieur du réseau interne.
+**Ne jamais passer à la tâche suivante avec un test rouge.**
 
 ---
 
-## Phase 3 : Ansible (tag `phase-03-ansible`)
+## Points d'arrêt obligatoires (validation humaine)
 
-- [ ] **3.1 Contrôleur Ansible**
-  - CT `ansible-01` (CTID 102), ou contrôleur sur le CT de management.
-  - Inventaire `ansible/inventory/hosts.yml` avec les groupes `dns`, `corp_web`, `corp_lb`, `shop_web`, `shop_db`, `dev`, `monitoring`.
+Tu t'arrêtes et tu demandes confirmation **avant** :
 
-- [ ] **3.2 Rôle `common`**
-  - Mises à jour, NTP, résolveur = `dns-01`, utilisateur d'admin, durcissement SSH (pas de root, clé uniquement), `unattended-upgrades`.
-  - **Acceptation** (`tests/phase-03.sh`) : `ansible all -m ping` est OK, une seconde exécution du playbook donne `changed=0`, et `ansible-lint` passe.
+- toute modification de `/etc/network/interfaces`, des bridges ou des règles `iptables` du **host** ;
+- toute action `pct destroy` ou `qm destroy`, ou toute suppression de storage ou de sauvegarde ;
+- tout redémarrage du node Proxmox ;
+- toute action qui exposerait un nouveau port du host vers Internet.
 
-- [ ] **3.3 Reprise du DNS en Ansible**
-  - Le rôle `unbound` reproduit la configuration de la tâche 2.1.
-  - **Acceptation** : `tests/phase-02.sh` passe toujours.
+Le firewall `iptables` du host a été **fourni par le professeur**. Tu ne le remplaces jamais : tu y **ajoutes** des règles dans un fichier dédié, et tu sauvegardes l'existant avant (`iptables-save > backups/iptables-<date>.rules`).
 
 ---
 
-## Phase 4 : Site Corporate haute disponibilité (tag `phase-04-corporate`)
+## Sécurité et secrets
 
-- [ ] **4.1 Trois backends Nginx** (`corp-web-01..03`, CTID 111-113)
-  - Pages statiques, avec un en-tête `X-Backend: <hostname>` pour pouvoir tracer la répartition.
-  - Réglages de performance : gzip, cache navigateur, `worker_connections`.
-
-- [ ] **4.2 Deux load-balancers HAProxy + Keepalived** (`corp-lb-01..02`, CTID 115-116)
-  - Répartition round-robin avec health checks, page de stats, et IP virtuelle `10.10.10.110` en VRRP.
-  - Redirection de port du host vers la VIP (⚠️).
-  - **Acceptation** (`tests/phase-04.sh`) :
-    - 30 `curl` sur la VIP montrent les 3 valeurs de `X-Backend` ;
-    - on stoppe `corp-web-02` : 100 % de réponses 200, puis on le redémarre ;
-    - on stoppe `corp-lb-01` : la VIP passe sur `corp-lb-02` en moins de 5 s et le service répond, puis on le redémarre.
-
-- [ ] **4.3 Démonstration de scale-out**
-  - Playbook `scale_corporate.yml` qui ajoute `corp-web-04` et l'inscrit dans HAProxy.
-  - **Acceptation** : le 4e backend apparaît dans la répartition sans interruption de service.
+- **Aucun secret en clair dans Git** : mots de passe, tokens, clés privées, `.env`.
+- Les secrets Ansible vont dans `ansible/group_vars/all/vault.yml`, chiffré avec `ansible-vault`. Le mot de passe du vault est dans `~/.vault_pass`, jamais commité.
+- Les fichiers `.env` Docker sont ignorés par Git. Un `.env.example` documente les variables attendues.
+- Le hook pre-commit `gitleaks` doit être installé et actif. Si un secret est détecté, tu corriges avant de commiter.
+- Le repo GitHub est **privé**.
+- Tu utilises un **token API Proxmox** dédié (`pveum`) plutôt que le compte root lorsque c'est possible.
 
 ---
 
-## Phase 5 : Boutique LEMP (tag `phase-05-boutique`)
+## Conventions
 
-- [ ] **5.1 Base de données maître/esclave** (`shop-db-master`, `shop-db-slave`, CTID 121-122)
-  - MariaDB, réplication GTID, utilisateur de réplication, binlogs activés, `read_only=ON` sur l'esclave.
-  - **Acceptation** (`tests/phase-05.sh`) :
-    - `Slave_IO_Running` et `Slave_SQL_Running` valent `Yes`, avec un lag inférieur à 5 s ;
-    - une insertion sur le maître est lue sur l'esclave ;
-    - une écriture sur l'esclave est refusée.
+### Commits (Conventional Commits)
 
-- [ ] **5.2 Deux frontaux web** (`shop-web-01..02`, CTID 123-124)
-  - Nginx + PHP-FPM, WordPress + WooCommerce installés via `wp-cli`, avec les produits de démonstration.
-  - Les fichiers `wp-content/uploads` sont partagés entre les deux frontaux (NFS ou `lsyncd`) ou externalisés.
-  - HAProxy route `boutique.nexicloud.sio` vers ces frontaux (sticky sessions).
-  - **Acceptation** : la boutique répond en 200, un produit s'affiche, `wp core is-installed` renvoie 0, et l'arrêt d'un frontal ne coupe pas le service.
+```
+feat(dns): ajout zone locale nexicloud.sio
+fix(lb): correction du healthcheck HAProxy
+test(db): vérification de la réplication maître/esclave
+docs(rgpd): correspondance articles / mesures techniques
+chore(repo): ajout gitleaks en pre-commit
+```
 
----
+Scopes recommandés : `repo`, `net`, `dns`, `ansible`, `corporate`, `lb`, `boutique`, `db`, `git`, `ci`, `staging`, `monitoring`, `backup`, `security`, `rgpd`, `docs`.
 
-## Phase 6 : Git (tag `phase-06-git`)
+### Tags de phase
 
-- [ ] **6.1 Serveur Git** (`git-01`, CTID 131)
-  - GitLab CE si l'audit 0.1 le permet (au moins 6 Go de RAM libres), sinon **Gitea**. Justifier le choix dans `docs/`.
-  - **Acceptation** (`tests/phase-06.sh`) : l'interface web répond en 200 sur `git.nexicloud.sio`, et un clone + push SSH d'un repo de test fonctionne depuis un autre CT.
+`phase-00-init`, `phase-01-network`, `phase-02-dns`… (voir `TASKS.md`).
 
-- [ ] **6.2 Code de la boutique versionné**
-  - Repo interne `shop-theme-plugins`, avec des branches `main` (prod) et `develop` (staging).
-  - **Acceptation** : le repo existe et contient un plugin de démonstration.
+### Arborescence du repo
 
----
+```
+.
+├── CLAUDE.md
+├── TASKS.md
+├── README.md
+├── .gitignore
+├── .pre-commit-config.yaml
+├── .github/workflows/lint.yml
+├── infra/proxmox/          # scripts de création des CT (pct), plan de CTID
+├── ansible/
+│   ├── inventory/hosts.yml
+│   ├── group_vars/
+│   ├── roles/
+│   └── playbooks/
+├── docker/                 # docker-compose, Dockerfiles (staging, boutique)
+├── tests/
+│   ├── lib.sh              # fonctions communes (assert, log)
+│   ├── phase-00.sh ... phase-11.sh
+│   └── run_all.sh
+├── backups/                # sauvegardes de config du host (ignorées sauf .gitkeep)
+└── docs/
+    ├── 00-audit.md
+    ├── ip-plan.md
+    ├── architecture.md     # schéma Mermaid
+    ├── test-reports/
+    ├── runbooks/
+    ├── audit-securite.md
+    ├── rgpd.md
+    └── blocages.md
+```
 
-## Phase 7 : Staging et intégration continue (tag `phase-07-ci`)
+### Scripts de test
 
-- [ ] **7.1 Hôte Docker de staging** (`staging-01`, CTID 133)
-  - CT avec `nesting=1,keyctl=1` (ou une VM si c'est instable), Docker + docker-compose.
-  - `docker/boutique/` : compose avec nginx, php-fpm (Dockerfile maison) et mariadb. Dockerfile validé par hadolint.
-  - **Acceptation** : `docker compose up -d` démarre la pile, et `staging.nexicloud.sio` répond en 200.
+- Chaque script de test est écrit en `bash` avec `set -euo pipefail`, puis vérifié avec `shellcheck`.
+- Il se termine avec **code 0 si tout est OK**, et un code différent de 0 sinon.
+- Chaque vérification affiche `[PASS]` ou `[FAIL]` suivi d'une description lisible.
+- Les tests sont **rejouables** et ne modifient rien, sauf les tests de bascule HA, qui remettent le système dans son état initial à la fin.
 
-- [ ] **7.2 Runner CI** (`ci-01`, CTID 132)
-  - GitLab Runner, Jenkins, ou Gitea Actions / Woodpecker selon le choix fait en 6.1.
-  - Pipeline : `lint` → `build` (image Docker) → `deploy-staging` (sur `develop`) → `smoke-test`, puis `deploy-prod` en manuel (sur `main`, via Ansible).
-  - **Acceptation** (`tests/phase-07.sh`) : un commit sur `develop` déclenche le pipeline, qui passe au vert, et la modification est visible sur le staging en moins de 5 minutes.
+### Idempotence
 
----
-
-## Phase 8 : Supervision (tag `phase-08-monitoring`)
-
-- [ ] **8.1 Stack de supervision** (`monitor-01`, CTID 141)
-  - Au choix, Prometheus + Grafana + Alertmanager, ou Zabbix.
-  - Collecte : node_exporter sur tous les CT, exporter HAProxy, exporter MySQL (avec le lag de réplication), sondes HTTP (blackbox).
-  - Tableau de bord « NexiCloud Overview » exporté en JSON dans le repo.
-  - **Acceptation** (`tests/phase-08.sh`) : toutes les cibles sont UP ; on stoppe `corp-web-01`, une alerte se déclenche en moins de 2 minutes, puis on le redémarre.
-
----
-
-## Phase 9 : Sauvegardes (tag `phase-09-backup`)
-
-- [ ] **9.1 Politique de sauvegarde**
-  - `vzdump` planifié de tous les CT (snapshot, rétention 7 jours).
-  - `mysqldump` quotidien depuis l'**esclave**, plus l'archivage des binlogs pour permettre une restauration à un instant précis.
-  - Documenter RPO/RTO dans `docs/runbooks/sauvegarde-restauration.md`.
-
-- [ ] **9.2 Test de restauration**
-  - **Acceptation** (`tests/phase-09.sh`) : restaurer le dernier dump dans un CT temporaire, vérifier que le nombre de commandes et de produits est identique à la production, puis détruire le CT temporaire.
-
----
-
-## Phase 10 : Sécurité (tag `phase-10-security`)
-
-- [ ] **10.1 HTTPS**
-  - Autorité de certification interne (`step-ca` ou `mkcert`), car `.sio` est un TLD fictif et Let's Encrypt n'est donc pas possible.
-  - Terminaison TLS sur HAProxy, redirection HTTP → HTTPS, en-têtes HSTS et de sécurité.
-  - **Acceptation** : `curl --cacert ca.pem https://www.nexicloud.sio` renvoie 200, et le HTTP renvoie une 301.
-
-- [ ] **10.2 Anti-DDoS**
-  - Rate-limiting HAProxy (stick-tables), `fail2ban` avec une jail sur les logs HAProxy/Nginx.
-  - **Acceptation** (`tests/phase-10.sh`) : `siege -c 200 -t 30S` depuis le CT de test entraîne le bannissement de l'IP attaquante (visible dans `fail2ban-client status`), pendant qu'un client légitime continue d'obtenir des 200. On débannit ensuite.
-
-- [ ] **10.3 Test de montée en charge**
-  - `siege` progressif (50, 100, 200 utilisateurs) sur la VIP Corporate, avec le CT de test exclu de fail2ban.
-  - **Acceptation** : un rapport `docs/test-reports/charge.md` contient le débit, la latence p95, le taux d'erreurs et des captures des métriques, avant et après le scale-out.
-
-- [ ] **10.4 Audit de sécurité**
-  - `nmap` depuis l'extérieur et depuis le réseau interne, `lynis audit system` sur chaque CT, recherche des fichiers accessibles en écriture à tous.
-  - **Acceptation** : `docs/audit-securite.md` classe les résultats (critique, avertissement, info) avec un plan de remédiation. Les points critiques sont corrigés et le rapport est relancé.
+Chaque playbook Ansible doit afficher `changed=0` lors d'une **seconde exécution**. C'est un critère d'acceptation implicite de toutes les tâches Ansible.
 
 ---
 
-## Phase 11 : RGPD et documentation (tag `phase-11-docs`)
+## Conventions de nommage des CT
 
-- [ ] **11.1 RGPD**
-  - `docs/rgpd.md` : tableau de correspondance entre les articles (5, 25, 30, 32, 33…) et les mesures en place (chiffrement TLS, sauvegardes, contrôle d'accès, journalisation, rétention, minimisation).
-  - **Acceptation** : chaque mesure citée renvoie à un fichier de configuration du repo.
+| Plage CTID | Rôle |
+|---|---|
+| 100-109 | Infra de base (DNS, Ansible, CT de test) |
+| 110-119 | Corporate (web + load-balancers) |
+| 120-129 | Boutique (web + BDD) |
+| 130-139 | Dev (Git, CI, staging) |
+| 140-149 | Supervision et sauvegardes |
 
-- [ ] **11.2 Architecture**
-  - `docs/architecture.md` : schéma Mermaid complet (réseau, CT, flux), plus un export draw.io si possible.
-
-- [ ] **11.3 README final**
-  - Présentation, prérequis, déploiement pas à pas, liste des services et URL, et commande de test globale.
-  - **Acceptation** : un lecteur peut redéployer le PoC en suivant uniquement le README.
-
-- [ ] **11.4 Runbooks**
-  - Au minimum : bascule du load-balancer, perte du maître BDD (promotion de l'esclave), restauration d'une sauvegarde, ajout d'une boutique, ajout d'un backend.
+Nom d'hôte = rôle + numéro (ex. `corp-web-01`, `corp-lb-01`, `shop-db-master`). L'adresse IP suit le CTID sur le bridge interne (ex. CTID 111 → `10.10.10.111`). Tout est reporté dans `docs/ip-plan.md`.
 
 ---
 
-## Phase 12 : Preuve de reproductibilité (tag `v1.0`)
+## Style de travail
 
-- [ ] **12.1 ⚠️ Rebuild from scratch**
-  - Après validation humaine : sauvegarde complète, destruction de tous les CT (sauf le management), puis redéploiement uniquement depuis le repo (`make deploy` ou `ansible-playbook site.yml`).
-  - **Acceptation** : `tests/run_all.sh` est entièrement vert après le redéploiement. Le temps total est mesuré et noté dans le README.
-
-- [ ] **12.2 Release**
-  - `gh release create v1.0` avec un changelog généré à partir des commits.
+- Tu privilégies la **simplicité** : la solution la plus légère qui remplit le critère d'acceptation.
+- Tu **documentes au fil de l'eau** : chaque service a une section dans `README.md` et un runbook dans `docs/runbooks/`.
+- Tu **surveilles les ressources** du node (`free -h`, `pvesm status`). Si la RAM libre passe sous 15 %, tu t'arrêtes et tu proposes des alternatives plus légères.
+- Tu rédiges la documentation **en français**. Le code et les commentaires dans le code peuvent être en anglais.
+- En fin de session, tu mets à jour la section « État d'avancement » de `README.md`.
