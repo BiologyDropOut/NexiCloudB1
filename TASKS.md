@@ -48,7 +48,7 @@
   - **Acceptation** : `ip a show vmbr1` est UP, l'IP forwarding est actif, et les règles du professeur sont toujours présentes.
 
 - [ ] **1.3 Script de création de CT**
-  - `infra/proxmox/create_ct.sh <ctid> <hostname> <ram> <disk> [options]` : template Debian 12, unprivileged, clé SSH injectée, IP selon le plan.
+  - `infra/proxmox/create_ct.sh <ctid> <hostname> <ram> <disk> [options]` : template Debian 13 (écart validé, voir `docs/00-audit.md`), unprivileged, clé SSH injectée, IP selon le plan.
   - **Acceptation** : le script passe `shellcheck`. Il est idempotent : si le CT existe déjà, il ne fait rien et sort avec le code 0.
 
 - [ ] **1.4 CT de test (CTID 100)**

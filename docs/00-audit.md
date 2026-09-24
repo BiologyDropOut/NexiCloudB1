@@ -49,7 +49,7 @@ Date de l'audit : 2026-09-24. Host : `pve`.
 | `debian-13-standard_13.1-2` | téléchargé sur `local` |
 | `debian-12-standard_12.12-1` | disponible (`pveam available`), **non téléchargé** |
 
-La tâche 1.3 demande Debian 12. **Recommandation : Debian 13**, voir la section 4.
+La tâche 1.3 demandait Debian 12. **Décision validée le 2026-09-24 : Debian 13**, voir la section 4.
 
 ### Existant
 
@@ -93,7 +93,7 @@ Un CT temporaire de restauration (phase 9.2) s'ajoute ponctuellement : 512 Mo et
 2. **Supervision : Prometheus + Grafana + Alertmanager** plutôt que Zabbix, qui nécessite un serveur, une base de données et une interface web, donc plus de RAM. La rétention Prometheus sera limitée à 7 jours.
 3. **Augmenter la RAM de la VM VirtualBox à 16 Gio si c'est possible** : c'est le principal facteur de risque du PoC. Sans cela, `staging-01` et `ci-01` ne tourneront que pendant les phases 7 et 10, et le CT de test sera arrêté lorsqu'il ne sert pas.
 4. **Sauvegardes** : rétention `vzdump` en `keep-last=3` pour les CT non critiques et 7 jours pour les BDD et `git-01`, avec compression `zstd`. On pourrait aussi ajouter un disque dédié aux sauvegardes à la VM.
-5. **Template : Debian 13** plutôt que Debian 12 (section 4). C'est un écart à `TASKS.md`, qui doit être validé.
+5. **Template : Debian 13** plutôt que Debian 12 (section 4). Écart à `TASKS.md` **validé le 2026-09-24**.
 6. **Réseau** : créer `vmbr1` dans un fichier de `/etc/network/interfaces.d/`, et faire le NAT avec `infra/proxmox/nat/nft-portfw.sh` (table nftables dédiée, sans `flush ruleset`). Ne pas toucher à `vmbr2`, à Tailscale ni à Hamachi.
 
 ## 4. Choix du template : Debian 13 ou Debian 12
@@ -110,4 +110,4 @@ Un CT temporaire de restauration (phase 9.2) s'ajoute ponctuellement : 512 Mo et
 | `/tmp` | Sur disque | En `tmpfs` par défaut : il consomme de la RAM du CT, ce qui compte vu le budget serré. On peut le désactiver (`systemctl mask tmp.mount`) dans le rôle `common` |
 | Documentation et rôles tiers | Plus de retours d'expérience | Rôles Ansible Galaxy parfois non déclarés pour trixie. Peu gênant, car le PoC écrit ses propres rôles |
 
-**Conclusion** : Debian 13. En septembre 2026, Debian 12 n'a plus de support de sécurité régulier, ce qui est difficile à défendre pour des données de vente soumises au RGPD (article 32). Les différences de versions n'ont pas d'impact bloquant pour les services prévus. Seul risque : un écart à `TASKS.md` à justifier auprès du correcteur, ce que fait ce document.
+**Décision (validée le 2026-09-24)** : Debian 13. En septembre 2026, Debian 12 n'a plus de support de sécurité régulier, ce qui est difficile à défendre pour des données de vente soumises au RGPD (article 32). Les différences de versions n'ont pas d'impact bloquant pour les services prévus. Seul risque : un écart à `TASKS.md` à justifier auprès du correcteur, ce que fait ce document.
