@@ -20,4 +20,10 @@ assert_file_nonempty "dated copy of /etc/network/interfaces" "${latest_if:-$back
 assert_file_nonempty "dated iptables-save dump" "${latest_ipt:-$backups/iptables-missing}"
 assert_cmd "backups/ contents are ignored by git" git -C "$REPO_ROOT" check-ignore -q "${latest_ipt:-$backups/x}"
 
+section "0.3 Outillage"
+for tool in git gh ansible ansible-lint yamllint shellcheck jq pre-commit; do
+  assert_cmd "$tool --version" "$tool" --version
+done
+assert_cmd "gitleaks version" gitleaks version
+
 summary

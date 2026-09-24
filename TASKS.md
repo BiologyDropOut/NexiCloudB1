@@ -16,7 +16,7 @@
   - Copier `/etc/network/interfaces` et `iptables-save` dans `backups/` avec la date.
   - **Acceptation** : les fichiers existent et ne sont pas vides.
 
-- [ ] **0.3 Outillage**
+- [x] **0.3 Outillage**
   - Installer : `git`, `gh`, `ansible`, `ansible-lint`, `yamllint`, `shellcheck`, `jq`, `pre-commit`, `gitleaks`.
   - **Acceptation** : chaque outil répond à `--version`.
 
