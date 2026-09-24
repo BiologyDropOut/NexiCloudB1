@@ -33,6 +33,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pipx install ansible-lint --include-deps
+      # ansible.cfg points to ~/.vault_pass, which is never in Git. Linting
+      # does not decrypt the vault: a dummy file is enough.
+      - name: Dummy vault password
+        run: echo "not-the-real-password" > ~/.vault_pass
       - name: ansible-lint on ansible/
         run: |
           if [ -z "$(git ls-files 'ansible/*.yml' 'ansible/*.yaml')" ]; then
