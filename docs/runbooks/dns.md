@@ -23,12 +23,17 @@ Configuration côté maison, en transfert conditionnel (recommandé : le reste d
 
 | DNS maison | Réglage |
 |---|---|
-| Pi-hole | Fichier `/etc/dnsmasq.d/05-nexicloud.conf` : `server=/nexicloud.sio/192.168.1.222`, puis `pihole restartdns` |
+| Pi-hole v6 (utilisé à la maison, `192.168.1.250`) | En shell sur le Pi-hole : `pihole-FTL --config misc.dnsmasq_lines '["server=/nexicloud.sio/192.168.1.222"]'`. L'interface web refuse de modifier ce paramètre, et `/etc/dnsmasq.d/` est ignoré par défaut en v6. Sans shell : Settings → DNS → Conditional forwarding, avec `true,192.168.1.222/32,192.168.1.222,nexicloud.sio` |
+| Pi-hole v5 | Fichier `/etc/dnsmasq.d/05-nexicloud.conf` : `server=/nexicloud.sio/192.168.1.222`, puis `pihole restartdns` |
 | dnsmasq / OpenWrt | `server=/nexicloud.sio/192.168.1.222` |
 | AdGuard Home | Settings → DNS settings → Upstream : `[/nexicloud.sio/]192.168.1.222` |
 | Poste isolé (test) | DNS de la carte réseau = `192.168.1.222` (tout est résolu, mais le poste dépend alors du PVE) |
 
 Vérification depuis un PC de la maison : `nslookup www.nexicloud.sio 192.168.1.222` doit répondre `192.168.1.222`.
+
+Pièges rencontrés :
+- Un **Local DNS Record** Pi-hole `nexicloud.sio` ne couvre que ce nom exact (pas `www.nexicloud.sio`) et ne transfère rien au PVE.
+- Diagnostic côté PVE : `conntrack -L -p udp --dport 53 | grep 192.168.1.250` doit montrer `src=192.168.1.250 dst=192.168.1.222 … src=10.10.10.101`. Si le Pi-hole répond NXDOMAIN avec pour autorité `a.root-servers.net`, c'est qu'il n'a pas transféré la zone.
 
 ## Ajouter ou modifier un enregistrement
 
