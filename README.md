@@ -26,5 +26,5 @@ tests/phase-00.sh       # une phase
 
 | Phase | État |
 |---|---|
-| 0 : Initialisation | 🟡 en cours |
+| 0 : Initialisation | ✅ terminée (tag `phase-00-init`) |
 | 1 à 12 | ⬜ à faire |

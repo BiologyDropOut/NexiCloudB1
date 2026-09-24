@@ -30,7 +30,7 @@
   - `.github/workflows/lint.yml` : yamllint, ansible-lint, shellcheck, hadolint.
   - **Acceptation** : le workflow est vert sur GitHub (`gh run list`).
 
-- [ ] **0.6 Token API Proxmox**
+- [x] **0.6 Token API Proxmox**
   - Créer un utilisateur `agent@pve` et un token avec des droits limités aux CT (rôle PVEVMAdmin sur le pool `nexicloud`).
   - **Acceptation** : `pvesh get /nodes` fonctionne avec le token. Le secret du token n'est pas commité.
 
