@@ -58,7 +58,7 @@
 
 ## Phase 2 : DNS (tag `phase-02-dns`)
 
-- [ ] **2.1 CT `dns-01` (CTID 101) avec Unbound**
+- [x] **2.1 CT `dns-01` (CTID 101) avec Unbound**
   - Zone locale `nexicloud.sio` : `www`, `boutique`, `staging`, `git`, `ci`, `monitor`, plus les noms de chaque CT.
   - Forwarding vers des résolveurs publics pour le reste.
   - **Acceptation** (`tests/phase-02.sh`) :

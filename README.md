@@ -22,10 +22,19 @@ tests/run_all.sh        # toutes les phases
 tests/phase-00.sh       # une phase
 ```
 
+## Services
+
+| Service | Hôte | Adresse | Runbook |
+|---|---|---|---|
+| DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53`, réseau interne uniquement | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
+
+Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`infra/proxmox/nat/`](infra/proxmox/nat/README.md). Plan complet : [`docs/ip-plan.md`](docs/ip-plan.md).
+
 ## État d'avancement
 
 | Phase | État |
 |---|---|
 | 0 : Initialisation | ✅ terminée (tag `phase-00-init`) |
 | 1 : Réseau | ✅ terminée (tag `phase-01-network`) |
-| 2 à 12 | ⬜ à faire |
+| 2 : DNS | ✅ terminée (tag `phase-02-dns`) |
+| 3 à 12 | ⬜ à faire |
