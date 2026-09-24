@@ -1,0 +1,10 @@
+# Secrets
+.env
+*.pem
+*.key
+.vault_pass
+*.token
+
+# Host config backups (kept locally only)
+backups/*
+!backups/.gitkeep

@@ -7,7 +7,7 @@
 
 ## Phase 0 : Initialisation (tag `phase-00-init`)
 
-- [ ] **0.1 Audit du node**
+- [x] **0.1 Audit du node**
   - Relever : `pveversion`, `nproc`, `free -h`, `df -h`, `pvesm status`, `ip -br a`, bridges existants, templates LXC disponibles.
   - Estimer le budget RAM/disque de toute l'infrastructure prévue et le comparer aux ressources disponibles.
   - **Acceptation** : `docs/00-audit.md` existe, avec les ressources, l'estimation et une recommandation (GitLab ou Gitea, par exemple).
