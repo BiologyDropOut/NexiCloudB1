@@ -94,7 +94,7 @@ Un CT temporaire de restauration (phase 9.2) s'ajoute ponctuellement : 512 Mo et
 3. **Augmenter la RAM de la VM VirtualBox à 16 Gio si c'est possible** : c'est le principal facteur de risque du PoC. Sans cela, `staging-01` et `ci-01` ne tourneront que pendant les phases 7 et 10, et le CT de test sera arrêté lorsqu'il ne sert pas.
 4. **Sauvegardes** : rétention `vzdump` en `keep-last=3` pour les CT non critiques et 7 jours pour les BDD et `git-01`, avec compression `zstd`. On pourrait aussi ajouter un disque dédié aux sauvegardes à la VM.
 5. **Template : Debian 13** plutôt que Debian 12 (section 4). Écart à `TASKS.md` **validé le 2026-09-24**.
-6. **Réseau** : créer `vmbr1` dans un fichier de `/etc/network/interfaces.d/`, et faire le NAT avec `infra/proxmox/nat/nft-portfw.sh` (table nftables dédiée, sans `flush ruleset`). Ne pas toucher à `vmbr2`, à Tailscale ni à Hamachi.
+6. **Réseau** : créer `vmbr1` via l'API Proxmox (`pvesh create /nodes/<node>/network`), et non dans `/etc/network/interfaces.d/`, car PVE ne gère pas les bridges définis dans les fichiers inclus. C'est ce que fait `infra/proxmox/setup_network.sh`, et faire le NAT avec `infra/proxmox/nat/nft-portfw.sh` (table nftables dédiée, sans `flush ruleset`). Ne pas toucher à `vmbr2`, à Tailscale ni à Hamachi.
 
 ## 4. Choix du template : Debian 13 ou Debian 12
 

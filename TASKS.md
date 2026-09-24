@@ -42,7 +42,7 @@
   - Rédiger `docs/ip-plan.md` : réseau interne `10.10.10.0/24`, passerelle, CTID, noms d'hôtes et IP de chaque service prévu, ports exposés.
   - **Acceptation** : le document liste tous les CT de `TASKS.md`.
 
-- [ ] **1.2 ⚠️ Bridge interne `vmbr1` et NAT**
+- [x] **1.2 ⚠️ Bridge interne `vmbr1` et NAT**
   - Proposer les modifications, **attendre la validation**, puis appliquer.
   - Ajouter le MASQUERADE dans un fichier de règles séparé, sans écraser celles du professeur.
   - **Acceptation** : `ip a show vmbr1` est UP, l'IP forwarding est actif, et les règles du professeur sont toujours présentes.

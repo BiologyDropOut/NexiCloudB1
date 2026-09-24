@@ -37,4 +37,21 @@ done
 assert_cmd "plan lists exposed host ports" grep -q "Ports exposés sur le host" "$plan"
 assert_cmd "VIP 10.10.10.110 documented" grep -qF '10.10.10.110' "$plan"
 
+section "1.2 Bridge interne vmbr1 et NAT"
+assert_cmd "vmbr1 exists and is administratively UP" \
+  bash -c "ip -o link show vmbr1 | grep -q '[<,]UP[,>]'"
+assert_cmd "vmbr1 has 10.10.10.1/24" bash -c "ip -br addr show vmbr1 | grep -qw '10.10.10.1/24'"
+assert_cmd "vmbr1 is declared in /etc/network/interfaces (persistent)" grep -qx 'auto vmbr1' /etc/network/interfaces
+assert_cmd "IP forwarding active" bash -c "[[ \$(sysctl -n net.ipv4.ip_forward) == 1 ]]"
+assert_cmd "IP forwarding persistent" grep -rqs '^net.ipv4.ip_forward *= *1' /etc/sysctl.d/ /etc/sysctl.conf
+assert_cmd "MASQUERADE 10.10.10.0/24 -> vmbr0 in table ip portfw" \
+  bash -c "nft list chain ip portfw postrouting | grep -q 'ip saddr 10.10.10.0/24 oifname \"vmbr0\" masquerade'"
+assert_cmd "nft-portfw.service enabled (rules survive reboot)" systemctl is-enabled --quiet nft-portfw.service
+# Pre-existing rules must still be there (Tailscale chains) and WAN untouched.
+for chain in ts-input ts-forward ts-postrouting; do
+  assert_cmd "pre-existing iptables chain $chain still present" bash -c "iptables-save | grep -q '^:$chain '"
+done
+assert_cmd "vmbr0 still 192.168.1.222/24" bash -c "ip -br addr show vmbr0 | grep -qw '192.168.1.222/24'"
+assert_cmd "default route still via vmbr0" bash -c "ip route show default | grep -q 'dev vmbr0'"
+
 summary
