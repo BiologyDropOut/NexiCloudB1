@@ -51,4 +51,15 @@ else
   fail "push visible on GitHub"
 fi
 
+section "0.5 CI de lint sur GitHub"
+assert_file_nonempty ".github/workflows/lint.yml exists" "$REPO_ROOT/.github/workflows/lint.yml"
+head_sha=$(git -C "$REPO_ROOT" rev-parse origin/main)
+lint_run=$(gh run list -R BiologyDropOut/NexiCloudB1 --workflow lint.yml --commit "$head_sha" -L 1 \
+  --json status,conclusion -q '.[0] | "\(.status)/\(.conclusion)"' 2>/dev/null || true)
+if [[ "$lint_run" == "completed/success" ]]; then
+  pass "lint workflow green on origin/main (${head_sha:0:7})"
+else
+  fail "lint workflow green on origin/main (${head_sha:0:7}): ${lint_run:-no run}"
+fi
+
 summary

@@ -1,0 +1,56 @@
+---
+name: lint
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  yamllint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install yamllint
+      - run: yamllint --strict .
+
+  shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck on every *.sh
+        run: |
+          mapfile -t files < <(git ls-files '*.sh')
+          if (( ${#files[@]} == 0 )); then echo "No shell scripts"; exit 0; fi
+          shellcheck -x "${files[@]}"
+
+  ansible-lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install ansible-lint --include-deps
+      - name: ansible-lint on ansible/
+        run: |
+          if [ -z "$(git ls-files 'ansible/*.yml' 'ansible/*.yaml')" ]; then
+            echo "No Ansible content yet"; exit 0
+          fi
+          cd ansible && ansible-lint
+
+  hadolint:
+    runs-on: ubuntu-24.04
+    env:
+      HADOLINT_VERSION: v2.12.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: hadolint on every Dockerfile
+        run: |
+          mapfile -t files < <(git ls-files '*Dockerfile*')
+          if (( ${#files[@]} == 0 )); then echo "No Dockerfiles yet"; exit 0; fi
+          curl -fsSL -o /usr/local/bin/hadolint \
+            "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+          chmod +x /usr/local/bin/hadolint
+          hadolint "${files[@]}"
