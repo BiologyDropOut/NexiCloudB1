@@ -8,3 +8,5 @@
 # Host config backups (kept locally only)
 backups/*
 !backups/.gitkeep
+# Public CA certificate of the Proxmox cluster (TLS check of the API).
+!ansible/playbooks/files/pve-root-ca.pem

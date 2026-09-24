@@ -1,0 +1,137 @@
+---
+# Scale-out of the Corporate site (task 4.3). Idempotent.
+#   1. creates the backend CT through the Proxmox API (token agent@pve!nexicloud,
+#      limited to the nexicloud pool; TLS checked against the cluster root CA);
+#   2. bootstraps it (root, once) and applies the common and nginx_corp roles;
+#   3. registers it in HAProxy, one load-balancer at a time, with a seamless
+#      reload: no request is lost while the backend is added.
+# Usage: ansible.sh ansible-playbook playbooks/scale_corporate.yml \
+#          [-e scale_backend=corp-web-04 -e scale_ctid=114]
+# Then add the host to the corp_web group of inventory/hosts.yml (commit) so
+# that the next site.yml run keeps it.
+
+- name: Create the backend CT through the Proxmox API
+  hosts: localhost
+  gather_facts: false
+  vars:
+    scale_backend: corp-web-04
+    scale_ctid: 114
+    scale_ip: "10.10.10.{{ scale_ctid }}"
+    pve_ca: "{{ playbook_dir }}/files/pve-root-ca.pem"
+    pve_headers:
+      Authorization: "PVEAPIToken={{ pve_token_id }}={{ vault_pve_token_secret }}"
+  tasks:
+    - name: List the members of the pool
+      ansible.builtin.uri:
+        url: "{{ pve_api_url }}/pools/{{ pve_pool }}"
+        headers: "{{ pve_headers }}"
+        ca_path: "{{ pve_ca }}"
+      register: scale_pool
+
+    - name: Does the CT already exist?
+      ansible.builtin.set_fact:
+        scale_created: "{{ scale_pool.json.data.members | selectattr('vmid', 'equalto', scale_ctid | int) | list | length == 0 }}"
+
+    - name: Create and start the CT
+      when: scale_created | bool
+      block:
+        - name: Create the CT
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/nodes/{{ pve_node }}/lxc"
+            method: POST
+            headers: "{{ pve_headers }}"
+            ca_path: "{{ pve_ca }}"
+            body_format: form-urlencoded
+            body:
+              vmid: "{{ scale_ctid }}"
+              hostname: "{{ scale_backend }}"
+              ostemplate: local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst
+              pool: "{{ pve_pool }}"
+              unprivileged: 1
+              features: nesting=1
+              cores: 1
+              memory: 256
+              swap: 256
+              rootfs: local-lvm:4
+              net0: "name=eth0,bridge=vmbr1,ip={{ scale_ip }}/24,gw=10.10.10.1,firewall=0"
+              nameserver: 10.10.10.101
+              searchdomain: nexicloud.sio
+              ssh-public-keys: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../infra/proxmox/files/authorized_keys') }}"
+              onboot: 1
+          register: scale_create
+
+        - name: Wait for the creation task
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/nodes/{{ pve_node }}/tasks/{{ scale_create.json.data }}/status"
+            headers: "{{ pve_headers }}"
+            ca_path: "{{ pve_ca }}"
+          register: scale_task
+          until: scale_task.json.data.status == 'stopped'
+          retries: 90
+          delay: 2
+          failed_when: scale_task.json.data.status == 'stopped' and scale_task.json.data.exitstatus != 'OK'
+
+        # Tags are checked on /vms/<id> without the pool: set once the CT exists.
+        - name: Tag the CT
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/nodes/{{ pve_node }}/lxc/{{ scale_ctid }}/config"
+            method: PUT
+            headers: "{{ pve_headers }}"
+            ca_path: "{{ pve_ca }}"
+            body_format: form-urlencoded
+            body:
+              tags: nexicloud
+
+        - name: Start the CT
+          ansible.builtin.uri:
+            url: "{{ pve_api_url }}/nodes/{{ pve_node }}/lxc/{{ scale_ctid }}/status/start"
+            method: POST
+            headers: "{{ pve_headers }}"
+            ca_path: "{{ pve_ca }}"
+          register: scale_start
+
+        - name: Wait for SSH on the new CT
+          ansible.builtin.wait_for:
+            host: "{{ scale_ip }}"
+            port: 22
+            timeout: 120
+
+    - name: Add the backend to the in-memory inventory
+      ansible.builtin.add_host:
+        name: "{{ scale_backend }}"
+        groups: [corp_web, scale_new]
+        ansible_host: "{{ scale_ip }}"
+      changed_when: false
+
+- name: Bootstrap the new backend (root, first run only)
+  hosts: scale_new
+  gather_facts: false
+  vars:
+    ansible_user: root
+  tasks:
+    - name: Bootstrap
+      when: hostvars['localhost'].scale_created | bool
+      block:
+        - name: Install sudo and python3-apt
+          ansible.builtin.apt:
+            name: [sudo, python3-apt]
+            update_cache: true
+
+        - name: Create the admin account
+          ansible.builtin.include_role:
+            name: common
+            tasks_from: admin_user.yml
+
+- name: Configure the new backend
+  hosts: scale_new
+  become: true
+  roles:
+    - common
+    - nginx_corp
+
+- name: Register the backend in HAProxy (one load-balancer at a time)
+  hosts: corp_lb
+  become: true
+  serial: 1
+  roles:
+    - haproxy

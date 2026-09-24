@@ -9,7 +9,7 @@ source "$(dirname "$0")/lib.sh"
 
 VIP=10.10.10.110
 CLIENT=100   # requests are sent from test-01, inside the network
-declare -A CTID=([corp-web-01]=111 [corp-web-02]=112 [corp-web-03]=113 [corp-lb-01]=115 [corp-lb-02]=116)
+declare -A CTID=([corp-web-01]=111 [corp-web-02]=112 [corp-web-03]=113 [corp-web-04]=114 [corp-lb-01]=115 [corp-lb-02]=116)
 
 stats_pw=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass \
   "$REPO_ROOT/ansible/group_vars/all/vault.yml" </dev/null 2>/dev/null | awk -F'"' '/vault_haproxy_stats_password/ {print $2}')
@@ -49,8 +49,8 @@ wait_backend_up() {  # both LBs report $1 UP (CSV stats: col 2 = server, col 18 
   return 1
 }
 
-section "4.1 Trois backends Nginx"
-for h in corp-web-01 corp-web-02 corp-web-03; do
+section "4.1 Trois backends Nginx (et corp-web-04 du scale-out)"
+for h in corp-web-01 corp-web-02 corp-web-03 corp-web-04; do
   ct=${CTID[$h]}
   hdr=$(pct exec "$CLIENT" -- curl -s -o /dev/null -D - --compressed -H 'Accept-Encoding: gzip' "http://10.10.10.$ct/" | tr -d '\r')
   if grep -qi "^x-backend: $h$" <<< "$hdr"; then pass "$h serves with X-Backend: $h"; else fail "$h X-Backend header"; fi
@@ -63,8 +63,8 @@ done
 section "4.2 Load-balancers HAProxy + Keepalived"
 holder=$(vip_holder)
 if [[ "$holder" == corp-lb-01 ]]; then pass "VIP $VIP held by corp-lb-01 (MASTER)"; else fail "VIP $VIP held by $holder (expected corp-lb-01)"; fi
-distinct=$(backends 30 | sort | uniq -c)
-if [[ $(wc -l <<< "$distinct") -eq 3 ]]; then pass "30 requests on the VIP reach 3 backends: $(tr -s ' \n' ' ' <<< "$distinct")"; else fail "30 requests on the VIP: $(tr -s ' \n' ' ' <<< "$distinct")"; fi
+distinct=$(backends 30 | grep -v corp-web-04 | sort | uniq -c)
+if [[ $(wc -l <<< "$distinct") -eq 3 ]]; then pass "requests on the VIP reach the 3 initial backends: $(tr -s ' \n' ' ' <<< "$distinct")"; else fail "requests on the VIP: $(tr -s ' \n' ' ' <<< "$distinct")"; fi
 
 # Stats page (through the host port forward, password from the vault).
 assert_http "stats page refuses anonymous access" "http://192.168.1.222:12256/" 401
@@ -98,5 +98,38 @@ if (( n200 == 10 )); then pass "service answers through corp-lb-02 (10/10 HTTP 2
 pct start 115
 for _ in $(seq 1 20); do [[ $(vip_holder) == corp-lb-01 ]] && break; sleep 1; done
 if [[ $(vip_holder) == corp-lb-01 ]]; then pass "corp-lb-01 restarted and holds the VIP again"; else fail "VIP holder after restart: $(vip_holder)"; fi
+
+section "4.3 Scale-out (corp-web-04)"
+distinct=$(backends 40 | sort | uniq -c)
+if [[ $(wc -l <<< "$distinct") -eq 4 ]]; then pass "40 requests on the VIP reach 4 backends: $(tr -s ' \n' ' ' <<< "$distinct")"; else fail "40 requests: $(tr -s ' \n' ' ' <<< "$distinct")"; fi
+assert_cmd "corp-web-04 is in the pool nexicloud (created through the API token)" \
+  bash -c "pvesh get /pools/nexicloud --output-format json | jq -e '.members[] | select(.vmid == 114)'"
+
+# Continuous load from test-01 (one request every 50 ms, HTTP code + backend
+# of each request) while HAProxy is reloaded 3 times on each load-balancer:
+# the reload is what registers a new backend.
+pct exec "$CLIENT" -- bash -c 'rm -f /root/load.log /root/stop-load
+  nohup bash -c "while [ ! -f /root/stop-load ]; do curl -s -o /dev/null --max-time 5 -w \"%{http_code} %header{x-backend}\n\" http://'"$VIP"'/ >> /root/load.log; sleep 0.05; done" >/dev/null 2>&1 &'
+sleep 2
+for _ in 1 2 3; do
+  for lb in 115 116; do pct exec "$lb" -- systemctl reload haproxy; sleep 1; done
+done
+# The playbook itself, re-run under load: idempotent, nothing to change.
+recap=$("$REPO_ROOT/infra/proxmox/ansible.sh" ansible-playbook playbooks/scale_corporate.yml 2>&1 | grep -E ': ok=[0-9]+' || true)
+sleep 2
+pct exec "$CLIENT" -- bash -c 'touch /root/stop-load; sleep 1'
+load=$(pct exec "$CLIENT" -- cat /root/load.log)
+total=$(grep -c . <<< "$load" || true)
+errors=$(grep -vc '^200 ' <<< "$load" || true)
+if (( total >= 100 && errors == 0 )); then
+  pass "6 HAProxy reloads + playbook re-run under load: $total/$total HTTP 200"
+else
+  fail "under load: $errors errors out of $total requests ($(awk '{print $1}' <<< "$load" | sort | uniq -c | tr -s ' \n' ' '))"
+fi
+if [[ -n "$recap" ]] && ! grep -qvE 'changed=0 +unreachable=0 +failed=0' <<< "$recap"; then
+  pass "scale_corporate.yml is idempotent (changed=0)"
+else
+  fail "scale_corporate.yml re-run: $(tr -s ' ' <<< "$recap" | tr '\n' ';')"
+fi
 
 summary

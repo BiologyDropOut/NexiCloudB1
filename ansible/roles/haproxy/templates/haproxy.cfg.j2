@@ -5,7 +5,9 @@ global
     user haproxy
     group haproxy
     daemon
-    stats socket /run/haproxy/admin.sock mode 660 level admin
+    # expose-fd listeners: the listening sockets are handed over to the new
+    # process on reload, so no connection is refused (seamless reload).
+    stats socket /run/haproxy/admin.sock mode 660 level admin expose-fd listeners
 
 defaults
     mode http

@@ -99,7 +99,7 @@
     - on stoppe `corp-web-02` : 100 % de réponses 200, puis on le redémarre ;
     - on stoppe `corp-lb-01` : la VIP passe sur `corp-lb-02` en moins de 5 s et le service répond, puis on le redémarre.
 
-- [ ] **4.3 Démonstration de scale-out**
+- [x] **4.3 Démonstration de scale-out**
   - Playbook `scale_corporate.yml` qui ajoute `corp-web-04` et l'inscrit dans HAProxy.
   - **Acceptation** : le 4e backend apparaît dans la répartition sans interruption de service.
 

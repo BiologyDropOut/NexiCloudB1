@@ -8,7 +8,7 @@ Internet / LAN ──► 192.168.1.222:80 (DNAT) ──► VIP 10.10.10.110 (VRR
                            corp-lb-01 (MASTER, prio 150)  corp-lb-02 (BACKUP, prio 100)
                            HAProxy + Keepalived            HAProxy + Keepalived
                                                 │ round-robin, health check GET /health
-                           corp-web-01 (.111)  corp-web-02 (.112)  corp-web-03 (.113)
+                           corp-web-01 (.111)  corp-web-02 (.112)  corp-web-03 (.113)  corp-web-04 (.114, scale-out)
 ```
 
 | Élément | Valeur |
@@ -50,6 +50,16 @@ curl -s -u admin:<mdp> 'http://10.10.10.115:8404/;csv' | cut -d, -f1,2,18  # ét
 
 HAProxy le retire en environ 2 s (`inter 1s fall 2`). Pendant ce délai, les requêtes qui lui sont envoyées échouent en 1 s (`timeout connect`) puis sont renvoyées vers un autre backend (`retries 2`, `option redispatch`). Le client ne voit donc pas d'erreur.
 
-## Ajouter un backend
+## Ajouter un backend (scale-out)
 
-Voir la tâche 4.3 (`playbooks/scale_corporate.yml`).
+```bash
+# 1. Déclarer le backend dans l'inventaire (groupe corp_web), puis commiter.
+#    INDISPENSABLE : HAProxy est généré à partir de ce groupe. Un backend absent
+#    de l'inventaire est retiré de HAProxy au prochain site.yml.
+# 2. Le créer et l'inscrire (CT via l'API Proxmox, bootstrap, rôles, reload des LB un par un) :
+infra/proxmox/ansible.sh ansible-playbook playbooks/scale_corporate.yml -e scale_backend=corp-web-05 -e scale_ctid=117
+```
+
+- Le CT est créé par `ansible-01` avec le token `agent@pve!nexicloud` (secret dans le vault, TLS vérifié avec `playbooks/files/pve-root-ca.pem`).
+- HAProxy est rechargé **un LB à la fois** (`serial: 1`) avec `expose-fd listeners` : les sockets d'écoute sont transmis au nouveau processus, donc aucune connexion n'est refusée. Mesure : 555/555 HTTP 200 pendant 6 rechargements, et 583/583 pendant une réinscription réelle de `corp-web-04`.
+- Choisir un CTID libre dans la plage 110-119 et l'ajouter à `docs/ip-plan.md` et à `ansible/group_vars/dns.yml`.

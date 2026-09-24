@@ -27,7 +27,7 @@ tests/phase-00.sh       # une phase
 | Service | Hôte | Adresse | Runbook |
 |---|---|---|---|
 | Contrôleur Ansible | `ansible-01` (102) | `10.10.10.102`, lancé depuis le host avec `infra/proxmox/ansible.sh` | [`docs/runbooks/ansible.md`](docs/runbooks/ansible.md) |
-| Site Corporate (Nginx ×3, HAProxy + Keepalived ×2) | `corp-web-01..03`, `corp-lb-01..02` | `http://www.nexicloud.sio` (VIP `10.10.10.110`, host `:80`), stats `:12256` | [`docs/runbooks/corporate.md`](docs/runbooks/corporate.md) |
+| Site Corporate (Nginx ×4, HAProxy + Keepalived ×2) | `corp-web-01..04`, `corp-lb-01..02` | `http://www.nexicloud.sio` (VIP `10.10.10.110`, host `:80`), stats `:12256` | [`docs/runbooks/corporate.md`](docs/runbooks/corporate.md) |
 | DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53` (interne), `192.168.1.222:53` (réseau maison, vue dédiée) | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
 
 Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`infra/proxmox/nat/`](infra/proxmox/nat/README.md). Plan complet : [`docs/ip-plan.md`](docs/ip-plan.md).
@@ -40,4 +40,5 @@ Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`
 | 1 : Réseau | ✅ terminée (tag `phase-01-network`) |
 | 2 : DNS | ✅ terminée (tag `phase-02-dns`) |
 | 3 : Ansible | ✅ terminée (tag `phase-03-ansible`) |
-| 4 à 12 | ⬜ à faire |
+| 4 : Corporate HA | ✅ terminée (tag `phase-04-corporate`) |
+| 5 à 12 | ⬜ à faire |

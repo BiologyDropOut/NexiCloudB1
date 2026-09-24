@@ -11,3 +11,10 @@ common_timezone: Europe/Paris
 common_locales:
   - en_US.UTF-8
   - fr_FR.UTF-8
+
+# Proxmox API (task 0.6 token, limited to the nexicloud pool). The secret is
+# vault_pve_token_secret; TLS is checked against the cluster root CA.
+pve_api_url: https://192.168.1.222:8006/api2/json
+pve_node: pve
+pve_pool: nexicloud
+pve_token_id: agent@pve!nexicloud
