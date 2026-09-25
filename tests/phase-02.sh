@@ -44,8 +44,10 @@ if [[ "$got" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then pass "debian.org resolved via for
 status=$(dig @"$DNS" +tries=1 +time=3 "unknown.$ZONE" | grep -oE 'status: [A-Z]+' || true)
 if [[ "$status" == "status: NXDOMAIN" ]]; then pass "unknown name in $ZONE -> NXDOMAIN (no leak upstream)"; else fail "unknown name -> '$status'"; fi
 
+# Expected value read from the plan (single source of truth).
+want=$(grep -E '^\| `git` \|' "$plan" | grep -oE '10\.10\.10\.[0-9]+' | head -n1)
 got=$(pct exec 100 -- dig @"$DNS" +short "git.$ZONE" 2>/dev/null | head -n1)
-if [[ "$got" == 10.10.10.131 ]]; then pass "query from test-01 (internal network) answered"; else fail "query from test-01 -> '$got'"; fi
+if [[ -n "$want" && "$got" == "$want" ]]; then pass "query from test-01 (internal network) answered (git -> $got)"; else fail "query from test-01: git -> '$got' (plan: '$want')"; fi
 
 # Clients outside the trusted networks are refused: vmbr2 directly, and the
 # Tailscale IP of the host (goes through the port 53 forward, source kept).
