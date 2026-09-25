@@ -1,0 +1,5 @@
+---
+# Client tools used by tests/phase-*.sh from inside the network.
+common_extra_packages:
+  - dnsutils
+  - git

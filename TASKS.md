@@ -124,11 +124,11 @@
 
 ## Phase 6 : Git (tag `phase-06-git`)
 
-- [ ] **6.1 Serveur Git** (`git-01`, CTID 131)
+- [x] **6.1 Serveur Git** (`git-01`, CTID 131)
   - GitLab CE si l'audit 0.1 le permet (au moins 6 Go de RAM libres), sinon **Gitea**. Justifier le choix dans `docs/`.
   - **Acceptation** (`tests/phase-06.sh`) : l'interface web répond en 200 sur `git.nexicloud.sio`, et un clone + push SSH d'un repo de test fonctionne depuis un autre CT.
 
-- [ ] **6.2 Code de la boutique versionné**
+- [x] **6.2 Code de la boutique versionné**
   - Repo interne `shop-theme-plugins`, avec des branches `main` (prod) et `develop` (staging).
   - **Acceptation** : le repo existe et contient un plugin de démonstration.
 

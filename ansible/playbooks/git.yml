@@ -1,0 +1,6 @@
+---
+- name: Internal Git server
+  hosts: git-01
+  become: true
+  roles:
+    - gitea

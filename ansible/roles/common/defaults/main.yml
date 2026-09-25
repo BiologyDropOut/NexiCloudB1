@@ -12,3 +12,5 @@ common_packages:
   - sudo
   - tzdata
   - unattended-upgrades
+# Host-specific additions (e.g. the test tools of test-01).
+common_extra_packages: []

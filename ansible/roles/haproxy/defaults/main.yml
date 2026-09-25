@@ -8,3 +8,10 @@ haproxy_corp_backends: "{{ groups['corp_web'] }}"
 # Shop front-ends (sticky sessions) and the host name routed to them.
 haproxy_shop_backends: "{{ groups['shop_web'] | default([]) }}"
 haproxy_shop_host: boutique.nexicloud.sio
+# Gitea: web through the Host header, Git over SSH through a TCP listener on
+# the same port as the host port forward (identical clone URLs everywhere).
+haproxy_git_server: "{{ 'git-01' if 'git-01' in groups['all'] else '' }}"
+haproxy_git_host: git.nexicloud.sio
+haproxy_git_http_port: 3000
+haproxy_git_ssh_port: 31913
+haproxy_git_ssh_backend_port: 2222

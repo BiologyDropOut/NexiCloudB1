@@ -51,7 +51,7 @@ Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-1
 | `www` | 10.10.10.110 (VIP) | Site Corporate, via HAProxy |
 | `boutique` | 10.10.10.110 (VIP) | HAProxy route selon l'en-tête `Host` vers `shop-web-01/02` (sessions sticky) |
 | `staging` | 10.10.10.133 | Pile Docker de staging |
-| `git` | 10.10.10.131 | Gitea |
+| `git` | 10.10.10.110 (VIP) | Gitea via HAProxy : web par l'en-tête `Host`, SSH Git sur le port 31913 (TCP) |
 | `ci` | 10.10.10.132 | Runner CI |
 | `monitor` | 10.10.10.141 | Grafana |
 | `<hostname>` | IP du CT | Un enregistrement A par CT du tableau ci-dessus, plus `corp-vip` |
@@ -69,8 +69,8 @@ Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée
 | 53/udp et 53/tcp | 10.10.10.101:53 | DNS pour le réseau maison `192.168.1.0/24` (vue « maison » d'Unbound, écart validé au critère 2.1, voir `docs/runbooks/dns.md`) | 2.1 bis ⚠️ validé |
 | 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ validé |
 | 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP), protégée par mot de passe | 4.2 ⚠️ validé |
-| 12123/tcp | 10.10.10.131:3000 | Gitea, web | 6.1 ⚠️ |
-| 31913/tcp | 10.10.10.131:22 | Gitea, clone et push en SSH | 6.1 ⚠️ |
+| 31913/tcp | 10.10.10.110:31913 → `git-01:2222` | Gitea, clone et push en SSH (HAProxy TCP, puis serveur SSH intégré de Gitea). URL identique partout : `ssh://git@git.nexicloud.sio:31913/…` | 6.1 ⚠️ validé |
+| ~~12123/tcp~~ | — | **Non ouvert** : l'interface web de Gitea passe par le port 80 (HAProxy, `Host: git.nexicloud.sio`) | 6.1 |
 | 32473/tcp | 10.10.10.133:80 | Staging | 7.1 ⚠️ |
 | 14633/tcp | 10.10.10.141:3000 | Grafana | 8.1 ⚠️ |
 

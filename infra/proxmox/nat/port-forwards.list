@@ -8,3 +8,4 @@ udp      10.10.10.101   53         53         # dns-01 for the home LAN (Unbound
 tcp      10.10.10.101   53         53         # dns-01 for the home LAN (large answers)
 tcp      10.10.10.110   80         80         # Corporate + boutique via the VIP (task 4.2)
 tcp      10.10.10.110   8404       12256      # HAProxy stats via the VIP (task 4.2, password in vault)
+tcp      10.10.10.110   31913      31913      # Gitea SSH via HAProxy TCP on the VIP (task 6.1)

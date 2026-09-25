@@ -11,5 +11,5 @@
 
 - name: Install base packages
   ansible.builtin.apt:
-    name: "{{ common_packages }}"
+    name: "{{ common_packages + common_extra_packages }}"
     state: present

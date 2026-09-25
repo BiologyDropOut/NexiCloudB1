@@ -1,0 +1,11 @@
+---
+galaxy_info:
+  role_name: gitea
+  author: ArchiSIO
+  description: Gitea (SQLite, built-in SSH server) for the NexiCloud internal code
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+dependencies: []

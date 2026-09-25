@@ -1,0 +1,31 @@
+---
+gitea_version: 1.27.3
+gitea_sha256: 4da93c2c10b6980c359bcb86d5573ebfd7770e2e151756534edee24c8c12d971
+gitea_user: git
+gitea_home: /var/lib/gitea
+gitea_domain: git.nexicloud.sio
+gitea_root_url: "http://{{ gitea_domain }}/"
+gitea_http_port: 3000
+# Built-in SSH server in the CT; clients reach it through HAProxy on the VIP
+# and the host, both on the same public port (identical clone URLs everywhere).
+gitea_ssh_listen_port: 2222
+gitea_ssh_public_port: 31913
+gitea_admin_user: giteaadmin
+gitea_admin_email: git-admin@nexicloud.sio
+gitea_admin_password: "{{ vault_gitea_admin_password }}"
+gitea_secret_key: "{{ vault_gitea_secret_key }}"
+gitea_internal_token: "{{ vault_gitea_internal_token }}"
+gitea_jwt_secret: "{{ vault_gitea_jwt_secret }}"
+
+# Internal repository seeded once (task 6.2).
+gitea_api: "http://127.0.0.1:{{ gitea_http_port }}/api/v1"
+gitea_org: nexicloud
+gitea_seed_repo: shop-theme-plugins
+gitea_seed_dir: "{{ role_path }}/files/seed/shop-theme-plugins"
+gitea_seed_files:
+  - operation: create
+    path: README.md
+    content: "{{ lookup('ansible.builtin.file', gitea_seed_dir ~ '/README.md') | b64encode }}"
+  - operation: create
+    path: plugins/nexicloud-demo/nexicloud-demo.php
+    content: "{{ lookup('ansible.builtin.file', gitea_seed_dir ~ '/plugins/nexicloud-demo/nexicloud-demo.php') | b64encode }}"

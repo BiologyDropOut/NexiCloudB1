@@ -16,3 +16,6 @@
 
 - name: Shop (database, front-ends, routing)
   ansible.builtin.import_playbook: shop.yml
+
+- name: Internal Git server
+  ansible.builtin.import_playbook: git.yml

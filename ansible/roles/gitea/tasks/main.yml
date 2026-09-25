@@ -1,0 +1,101 @@
+---
+- name: Install git
+  ansible.builtin.apt:
+    name: git
+    state: present
+
+- name: Gitea system user
+  ansible.builtin.user:
+    name: "{{ gitea_user }}"
+    system: true
+    shell: /bin/bash
+    home: "{{ gitea_home }}"
+    create_home: false
+    comment: Gitea
+
+- name: Gitea directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ gitea_user }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ gitea_home }}", owner: "{{ gitea_user }}", mode: "0750"}
+    - {path: "{{ gitea_home }}/custom", owner: "{{ gitea_user }}", mode: "0750"}
+    - {path: "{{ gitea_home }}/data", owner: "{{ gitea_user }}", mode: "0750"}
+    - {path: "{{ gitea_home }}/log", owner: "{{ gitea_user }}", mode: "0750"}
+    - {path: /etc/gitea, owner: root, mode: "0750"}
+
+- name: Download the Gitea binary (checksum verified)
+  ansible.builtin.get_url:
+    url: "https://dl.gitea.com/gitea/{{ gitea_version }}/gitea-{{ gitea_version }}-linux-amd64"
+    checksum: "sha256:{{ gitea_sha256 }}"
+    dest: "/usr/local/bin/gitea-{{ gitea_version }}"
+    mode: "0755"
+
+- name: Point /usr/local/bin/gitea to the pinned version
+  ansible.builtin.file:
+    src: "/usr/local/bin/gitea-{{ gitea_version }}"
+    dest: /usr/local/bin/gitea
+    state: link
+  notify: Restart gitea
+
+- name: Configuration (read-only for Gitea, secrets from the vault)
+  ansible.builtin.template:
+    src: app.ini.j2
+    dest: /etc/gitea/app.ini
+    owner: root
+    group: "{{ gitea_user }}"
+    mode: "0640"
+  diff: false
+  notify: Restart gitea
+
+- name: Systemd unit
+  ansible.builtin.template:
+    src: gitea.service.j2
+    dest: /etc/systemd/system/gitea.service
+    mode: "0644"
+  notify: Restart gitea
+
+- name: Enable and start Gitea
+  ansible.builtin.systemd_service:
+    name: gitea
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Apply pending restarts before using the API
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the health endpoint
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ gitea_http_port }}/api/healthz"
+  register: gitea_health
+  until: gitea_health.status == 200
+  retries: 30
+  delay: 2
+
+- name: List the admin accounts
+  ansible.builtin.command: >-
+    gitea --config /etc/gitea/app.ini --work-path {{ gitea_home }}
+    admin user list --admin
+  become: true
+  become_user: "{{ gitea_user }}"
+  register: gitea_admins
+  changed_when: false
+
+- name: Create the admin account
+  ansible.builtin.command: >-
+    gitea --config /etc/gitea/app.ini --work-path {{ gitea_home }}
+    admin user create --admin --username {{ gitea_admin_user }}
+    --password {{ gitea_admin_password }} --email {{ gitea_admin_email }}
+    --must-change-password=false
+  become: true
+  become_user: "{{ gitea_user }}"
+  when: gitea_admin_user not in gitea_admins.stdout
+  changed_when: true
+  no_log: true
+
+- name: Seed the internal shop repository
+  ansible.builtin.import_tasks: seed.yml

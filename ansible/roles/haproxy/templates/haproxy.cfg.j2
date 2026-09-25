@@ -29,6 +29,10 @@ frontend fe_http
     acl host_shop hdr(host),field(1,:) -i {{ haproxy_shop_host }}
     use_backend be_shop_web if host_shop
 {% endif %}
+{% if haproxy_git_server %}
+    acl host_git hdr(host),field(1,:) -i {{ haproxy_git_host }}
+    use_backend be_git if host_git
+{% endif %}
     default_backend be_corp_web
 
 backend be_corp_web
@@ -54,6 +58,24 @@ backend be_shop_web
 {% for host in haproxy_shop_backends %}
     server {{ host }} {{ hostvars[host].ansible_host }}:80 check cookie {{ host }}
 {% endfor %}
+{% endif %}
+{% if haproxy_git_server %}
+
+backend be_git
+    option httpchk
+    http-check send meth GET uri /api/healthz
+    http-check expect status 200
+    timeout server 120s
+    server {{ haproxy_git_server }} {{ hostvars[haproxy_git_server].ansible_host }}:{{ haproxy_git_http_port }} check inter 2s
+
+# Git over SSH (TCP pass-through to the Gitea built-in SSH server).
+listen git_ssh
+    bind :{{ haproxy_git_ssh_port }}
+    mode tcp
+    option tcplog
+    timeout client 1h
+    timeout server 1h
+    server {{ haproxy_git_server }} {{ hostvars[haproxy_git_server].ansible_host }}:{{ haproxy_git_ssh_backend_port }} check inter 2s
 {% endif %}
 
 listen stats

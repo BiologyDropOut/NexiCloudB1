@@ -1,0 +1,101 @@
+---
+# Internal repository for the shop code (task 6.2), created once through the
+# API: organisation, private repository, initial files on main, develop branch.
+- name: Look up the organisation {{ gitea_org }}
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/orgs/{{ gitea_org }}"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: gitea_org_get
+  no_log: true
+
+- name: Create the organisation
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/orgs"
+    method: POST
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: {username: "{{ gitea_org }}", visibility: private, full_name: NexiCloud}
+    status_code: 201
+  when: gitea_org_get.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Look up the repository {{ gitea_seed_repo }}
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: gitea_repo_get
+  no_log: true
+
+- name: Create the repository
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/orgs/{{ gitea_org }}/repos"
+    method: POST
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: {name: "{{ gitea_seed_repo }}", private: true, default_branch: main, description: Code spécifique de la boutique}
+    status_code: 201
+  when: gitea_repo_get.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Is the repository empty?
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/contents/README.md?ref=main"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: gitea_readme
+  no_log: true
+
+- name: Initial commit on main
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/contents"
+    method: POST
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body:
+      branch: main
+      message: "chore: import initial du code de la boutique"
+      files: "{{ gitea_seed_files }}"
+    status_code: 201
+  when: gitea_readme.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Branch develop
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/branches/develop"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  register: gitea_develop
+  no_log: true
+
+- name: Create develop from main
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/branches"
+    method: POST
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: {new_branch_name: develop, old_branch_name: main}
+    status_code: 201
+  when: gitea_develop.status == 404
+  changed_when: true
+  no_log: true

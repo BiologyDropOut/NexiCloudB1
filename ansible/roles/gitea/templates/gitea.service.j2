@@ -1,0 +1,22 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Gitea
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ gitea_user }}
+Group={{ gitea_user }}
+WorkingDirectory={{ gitea_home }}
+Environment=USER={{ gitea_user }} HOME={{ gitea_home }} GITEA_WORK_DIR={{ gitea_home }}
+ExecStart=/usr/local/bin/gitea web --config /etc/gitea/app.ini
+Restart=always
+RestartSec=2
+# The built-in SSH server listens on an unprivileged port: no capability needed.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths={{ gitea_home }}
+
+[Install]
+WantedBy=multi-user.target
