@@ -49,7 +49,9 @@ jobs:
   hadolint:
     runs-on: ubuntu-24.04
     env:
-      HADOLINT_VERSION: v2.12.0
+      # Same version everywhere: host (install_tools.sh), pre-commit, ci-01.
+      HADOLINT_VERSION: 2.15.1
+      HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
     steps:
       - uses: actions/checkout@v4
       - name: hadolint on every Dockerfile
@@ -57,6 +59,7 @@ jobs:
           mapfile -t files < <(git ls-files '*Dockerfile*')
           if (( ${#files[@]} == 0 )); then echo "No Dockerfiles yet"; exit 0; fi
           curl -fsSL -o /usr/local/bin/hadolint \
-            "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64"
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  /usr/local/bin/hadolint" | sha256sum -c -
           chmod +x /usr/local/bin/hadolint
           hadolint "${files[@]}"
