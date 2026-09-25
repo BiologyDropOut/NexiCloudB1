@@ -1,0 +1,41 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Forced command of the CI key (authorized_keys of {{ staging_boutique_ci_user }}):
+# the CI can only run the actions below, never an arbitrary command.
+#   build <sha>   build context (tar) on stdin, Dockerfile: docker/Dockerfile
+#   deploy <sha>  deploy the image of <sha> on the staging stack
+#   status        image currently deployed
+set -euo pipefail
+read -r action ref extra <<< "${SSH_ORIGINAL_COMMAND:-}"
+cd "{{ staging_boutique_dir }}"
+
+check_ref() {
+  [[ "${ref:-}" =~ ^[0-9a-f]{7,40}$ && -z "${extra:-}" ]] || { echo "invalid reference" >&2; exit 2; }
+}
+
+case "$action" in
+  build)
+    check_ref
+    docker build -q --build-arg BASE_IMAGE={{ staging_boutique_base_image }} \
+      -t "nexicloud/boutique-app:$ref" -f docker/Dockerfile -
+    ;;
+  deploy)
+    check_ref
+    docker image inspect "nexicloud/boutique-app:$ref" >/dev/null
+    printf 'APP_IMAGE=nexicloud/boutique-app:%s\n' "$ref" > app.env
+    ./compose.sh up -d --wait php nginx
+    plugins=$(./compose.sh exec -T php bash -c 'ls /usr/src/boutique/wp-content/plugins | grep "^nexicloud-" || true')
+    if [[ -n "$plugins" ]]; then
+      # shellcheck disable=SC2086 # one word per plugin
+      ./compose.sh exec -T php wp --allow-root plugin activate $plugins
+    fi
+    echo "deployed nexicloud/boutique-app:$ref"
+    ;;
+  status)
+    cat app.env
+    ;;
+  *)
+    echo "denied: ${SSH_ORIGINAL_COMMAND:-<empty>}" >&2
+    exit 1
+    ;;
+esac

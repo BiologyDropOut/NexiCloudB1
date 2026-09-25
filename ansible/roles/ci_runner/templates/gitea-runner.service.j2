@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Gitea Actions runner
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ ci_runner_user }}
+Group={{ ci_runner_user }}
+WorkingDirectory={{ ci_runner_home }}
+Environment=HOME={{ ci_runner_home }}
+ExecStart=/usr/local/bin/gitea-runner daemon --config {{ ci_runner_home }}/config.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

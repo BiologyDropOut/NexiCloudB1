@@ -1,0 +1,9 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Deploy the shop code of commit <sha> (branch main) to production.
+set -euo pipefail
+[[ "${1:-}" =~ ^[0-9a-f]{40}$ ]] || { echo "invalid commit" >&2; exit 2; }
+cd /opt/nexicloud/ansible
+export LC_ALL=C.UTF-8 ANSIBLE_FORCE_COLOR=0
+ansible-playbook playbooks/shop_code.yml -e "shop_code_ref=$1" </dev/null 2>&1 | cat
+exit "${PIPESTATUS[0]}"

@@ -1,0 +1,48 @@
+---
+# CI/CD wiring (task 7.2): runner on ci-01, its keys on the staging and
+# production gateways, deploy key and pipeline files on Gitea.
+- name: Public key of the Ansible controller
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Read the controller key
+      ansible.builtin.slurp:
+        src: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/id_ed25519.pub"
+      register: ci_controller_key
+
+- name: Runner
+  hosts: ci-01
+  become: true
+  roles:
+    - ci_runner
+
+- name: Deploy key and pipeline files on Gitea
+  hosts: git-01
+  become: true
+  vars:
+    gitea_deploy_pubkey: "{{ hostvars['localhost'].ci_controller_key.content | b64decode | trim }}"
+  tasks:
+    - name: Deploy key of ansible-01
+      ansible.builtin.include_role:
+        name: gitea
+        tasks_from: deploy_key.yml
+    - name: Pipeline files
+      ansible.builtin.include_role:
+        name: gitea
+        tasks_from: pipeline.yml
+
+- name: Staging gateway (CI key)
+  hosts: staging-01
+  become: true
+  roles:
+    - role: staging_boutique
+      vars:
+        staging_boutique_ci_pubkey: "{{ hostvars['ci-01'].ci_runner_pubkey }}"
+
+- name: Production gateway (CI key)
+  hosts: ansible-01
+  become: true
+  roles:
+    - role: ci_prod_gateway
+      vars:
+        ci_prod_gateway_pubkey: "{{ hostvars['ci-01'].ci_runner_pubkey }}"

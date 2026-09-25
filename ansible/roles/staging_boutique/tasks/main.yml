@@ -1,0 +1,92 @@
+---
+- name: CI account (Docker group, key restricted to the gateway)
+  ansible.builtin.user:
+    name: "{{ staging_boutique_ci_user }}"
+    shell: /bin/bash
+    groups: [docker]
+    append: true
+
+- name: SSH directory of the CI account
+  ansible.builtin.file:
+    path: "/home/{{ staging_boutique_ci_user }}/.ssh"
+    state: directory
+    owner: "{{ staging_boutique_ci_user }}"
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0700"
+
+- name: CI key with a forced command
+  ansible.builtin.copy:
+    dest: "/home/{{ staging_boutique_ci_user }}/.ssh/authorized_keys"
+    content: >-
+      command="{{ staging_boutique_dir }}/ci-gateway.sh",no-agent-forwarding,no-port-forwarding,no-pty,no-X11-forwarding
+      {{ staging_boutique_ci_pubkey }}
+    owner: "{{ staging_boutique_ci_user }}"
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0600"
+  when: staging_boutique_ci_pubkey | length > 0
+
+- name: Stack directory
+  ansible.builtin.file:
+    path: "{{ staging_boutique_dir }}"
+    state: directory
+    owner: root
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0750"
+
+- name: Compose project (versioned in docker/boutique)
+  ansible.builtin.copy:
+    src: "{{ staging_boutique_src }}"
+    dest: "{{ staging_boutique_dir }}/"
+    owner: root
+    group: "{{ staging_boutique_ci_user }}"
+    mode: preserve
+    directory_mode: "0755"
+  register: staging_boutique_files
+
+- name: Secrets (.env, from the vault)
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ staging_boutique_dir }}/.env"
+    owner: root
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0640"
+  diff: false
+
+- name: Deployed application image (written by the CI afterwards)
+  ansible.builtin.copy:
+    dest: "{{ staging_boutique_dir }}/app.env"
+    content: "APP_IMAGE={{ staging_boutique_base_image }}\n"
+    owner: "{{ staging_boutique_ci_user }}"
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0644"
+    force: false
+
+- name: Helper scripts (compose wrapper, CI gateway)
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ staging_boutique_dir }}/{{ item }}"
+    owner: root
+    group: "{{ staging_boutique_ci_user }}"
+    mode: "0755"
+  loop: [compose.sh, ci-gateway.sh]
+
+- name: Is the base image built?
+  ansible.builtin.command: docker image inspect {{ staging_boutique_base_image }}
+  register: staging_boutique_base
+  changed_when: false
+  failed_when: false
+
+- name: Build the base image (PHP extensions, WordPress, WooCommerce)
+  ansible.builtin.command: docker build -q -t {{ staging_boutique_base_image }} {{ staging_boutique_dir }}/php
+  when: staging_boutique_base.rc != 0 or staging_boutique_files.changed
+  changed_when: true
+
+- name: Start the stack
+  ansible.builtin.command: ./compose.sh up -d --wait
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  register: staging_boutique_up
+  changed_when: "'Recreate' in staging_boutique_up.stderr or 'Creat' in staging_boutique_up.stderr or 'Start' in staging_boutique_up.stderr"
+
+- name: WordPress in the staging stack
+  ansible.builtin.import_tasks: wordpress.yml

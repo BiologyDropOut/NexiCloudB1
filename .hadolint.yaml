@@ -1,0 +1,7 @@
+---
+# Dockerfile lint (pre-commit and CI).
+failure-threshold: warning
+ignored:
+  # Pinning every Debian package version breaks on each security update of the
+  # base image; the base image itself is pinned by digest.
+  - DL3008

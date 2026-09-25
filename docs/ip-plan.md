@@ -50,7 +50,7 @@ Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-1
 |---|---|---|
 | `www` | 10.10.10.110 (VIP) | Site Corporate, via HAProxy |
 | `boutique` | 10.10.10.110 (VIP) | HAProxy route selon l'en-tête `Host` vers `shop-web-01/02` (sessions sticky) |
-| `staging` | 10.10.10.133 | Pile Docker de staging |
+| `staging` | 10.10.10.110 (VIP) | Pile Docker de staging via HAProxy, réservée au réseau maison et au réseau interne (403 sinon) |
 | `git` | 10.10.10.110 (VIP) | Gitea via HAProxy : web par l'en-tête `Host`, SSH Git sur le port 31913 (TCP) |
 | `ci` | 10.10.10.132 | Runner CI |
 | `monitor` | 10.10.10.141 | Grafana |
@@ -71,7 +71,7 @@ Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée
 | 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP), protégée par mot de passe | 4.2 ⚠️ validé |
 | 31913/tcp | 10.10.10.110:31913 → `git-01:2222` | Gitea, clone et push en SSH (HAProxy TCP, puis serveur SSH intégré de Gitea). URL identique partout : `ssh://git@git.nexicloud.sio:31913/…` | 6.1 ⚠️ validé |
 | ~~12123/tcp~~ | — | **Non ouvert** : l'interface web de Gitea passe par le port 80 (HAProxy, `Host: git.nexicloud.sio`) | 6.1 |
-| 32473/tcp | 10.10.10.133:80 | Staging | 7.1 ⚠️ |
+| ~~32473/tcp~~ | — | **Non ouvert** : le staging passe par le port 80 (HAProxy, `Host: staging.nexicloud.sio`), réservé au réseau maison et au réseau interne (décision validée) | 7.1 |
 | 14633/tcp | 10.10.10.141:3000 | Grafana | 8.1 ⚠️ |
 
 **Ports non exposés** (accessibles uniquement depuis `10.10.10.0/24`) : MariaDB 3306, PHP-FPM, exporters Prometheus, Prometheus 9090 et Alertmanager 9093. Les backends Nginx ne sont joignables que via HAProxy.

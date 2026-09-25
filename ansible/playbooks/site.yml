@@ -19,3 +19,12 @@
 
 - name: Internal Git server
   ansible.builtin.import_playbook: git.yml
+
+- name: Staging
+  ansible.builtin.import_playbook: staging.yml
+
+- name: CI/CD
+  ansible.builtin.import_playbook: ci.yml
+
+- name: Shop code in production (branch main)
+  ansible.builtin.import_playbook: shop_code.yml

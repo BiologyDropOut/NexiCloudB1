@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+log:
+  level: info
+runner:
+  file: {{ ci_runner_home }}/.runner
+  capacity: 1
+  timeout: 30m
+  labels: {{ ci_runner_labels | to_json }}
+cache:
+  enabled: false
+host:
+  workdir_parent: {{ ci_runner_home }}/work

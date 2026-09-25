@@ -29,3 +29,7 @@ gitea_seed_files:
   - operation: create
     path: plugins/nexicloud-demo/nexicloud-demo.php
     content: "{{ lookup('ansible.builtin.file', gitea_seed_dir ~ '/plugins/nexicloud-demo/nexicloud-demo.php') | b64encode }}"
+gitea_ci_files:
+  - .gitea/workflows/pipeline.yml
+  - docker/Dockerfile
+gitea_deploy_pubkey: ""

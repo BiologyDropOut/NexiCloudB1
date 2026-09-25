@@ -1,0 +1,12 @@
+---
+staging_boutique_dir: /opt/boutique
+staging_boutique_src: "{{ playbook_dir }}/../../docker/boutique/"
+staging_boutique_base_image: nexicloud/boutique-base:7.1.2
+staging_boutique_url: http://staging.nexicloud.sio
+staging_boutique_db_password: "{{ vault_staging_db_password }}"
+staging_boutique_db_root_password: "{{ vault_staging_db_root_password }}"
+staging_boutique_admin_user: stagingadmin
+staging_boutique_admin_password: "{{ vault_staging_wp_admin_password }}"
+# CI account: builds and deploys through a forced command only (ci-gateway.sh).
+staging_boutique_ci_user: deploy
+staging_boutique_ci_pubkey: ""

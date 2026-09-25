@@ -1,0 +1,4 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# docker compose with the secrets (.env) and the deployed image (app.env).
+cd "{{ staging_boutique_dir }}" && exec docker compose --env-file .env --env-file app.env "$@"

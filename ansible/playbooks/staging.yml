@@ -1,0 +1,7 @@
+---
+- name: Staging Docker host and shop stack
+  hosts: staging-01
+  become: true
+  roles:
+    - docker_host
+    - staging_boutique

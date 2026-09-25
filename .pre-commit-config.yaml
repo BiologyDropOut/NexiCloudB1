@@ -19,3 +19,8 @@ repos:
         entry: yamllint --strict
         language: system
         types: [yaml]
+      - id: hadolint
+        name: hadolint
+        entry: hadolint
+        language: system
+        types: [dockerfile]

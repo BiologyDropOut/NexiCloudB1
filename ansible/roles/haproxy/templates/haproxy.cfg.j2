@@ -33,6 +33,12 @@ frontend fe_http
     acl host_git hdr(host),field(1,:) -i {{ haproxy_git_host }}
     use_backend be_git if host_git
 {% endif %}
+{% if haproxy_staging_server %}
+    acl host_staging hdr(host),field(1,:) -i {{ haproxy_staging_host }}
+    acl staging_allowed src {{ haproxy_staging_allowed | join(' ') }}
+    http-request deny deny_status 403 if host_staging !staging_allowed
+    use_backend be_staging if host_staging
+{% endif %}
     default_backend be_corp_web
 
 backend be_corp_web
@@ -76,6 +82,15 @@ listen git_ssh
     timeout client 1h
     timeout server 1h
     server {{ haproxy_git_server }} {{ hostvars[haproxy_git_server].ansible_host }}:{{ haproxy_git_ssh_backend_port }} check inter 2s
+{% endif %}
+{% if haproxy_staging_server %}
+
+backend be_staging
+    option httpchk
+    http-check send meth GET uri /health.php hdr Host {{ haproxy_staging_host }}
+    http-check expect status 200
+    timeout server 60s
+    server {{ haproxy_staging_server }} {{ hostvars[haproxy_staging_server].ansible_host }}:80 check inter 2s
 {% endif %}
 
 listen stats

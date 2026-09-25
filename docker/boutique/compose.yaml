@@ -1,0 +1,63 @@
+---
+# Staging of the shop (task 7.1): nginx + php-fpm (home-made image) + mariadb.
+# Deployed in /opt/boutique on staging-01 by the Ansible role staging_boutique.
+# Environment: .env (secrets, from the vault) and app.env (APP_IMAGE, written
+# by the CI on each deployment). Always run through ./compose.sh.
+name: boutique
+
+services:
+  db:
+    image: mariadb:11.8@sha256:79d59758afc91b89b120b0a8904d637f5a3b3e1c4900f29b740d6d46c72fef68
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?}
+    command: ["--innodb-buffer-pool-size=64M"]
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  php:
+    # Base image (WordPress + WooCommerce) or application image built by the CI
+    # (base + shop-theme-plugins code).
+    image: ${APP_IMAGE:-nexicloud/boutique-base:7.1.2}
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: wordpress
+      DB_USER: wordpress
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      WP_URL: ${WP_URL:?}
+      WP_SALT_SEED: ${WP_SALT_SEED:?}
+    volumes:
+      - html:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/php-fpm-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  nginx:
+    image: nginx:1.28-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - html:/var/www/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      php:
+        condition: service_healthy
+
+volumes:
+  db:
+  html:

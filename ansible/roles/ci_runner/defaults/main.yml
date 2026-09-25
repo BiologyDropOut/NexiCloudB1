@@ -1,0 +1,17 @@
+---
+ci_runner_version: 3.5.0
+ci_runner_sha256: 16dc5c89ad5ac5496369642f01ed29c9bb130a2512e16a8cc3b400d9d0bfea73
+ci_runner_url: "https://gitea.com/gitea/runner/releases/download/v{{ ci_runner_version }}/gitea-runner-{{ ci_runner_version }}-linux-amd64"
+ci_runner_user: runner
+ci_runner_home: /var/lib/gitea-runner
+ci_runner_instance: http://git.nexicloud.sio
+ci_runner_name: "{{ inventory_hostname }}"
+# Host mode: jobs run directly on ci-01 (no Docker needed on the runner).
+ci_runner_labels: ["nexicloud:host"]
+ci_runner_git_server: git-01
+ci_runner_hadolint_version: 2.15.1
+ci_runner_hadolint_sha256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+ci_runner_staging_host: 10.10.10.133
+ci_runner_staging_user: deploy
+ci_runner_prod_host: 10.10.10.102
+ci_runner_prod_user: cideploy

@@ -136,12 +136,12 @@
 
 ## Phase 7 : Staging et intégration continue (tag `phase-07-ci`)
 
-- [ ] **7.1 Hôte Docker de staging** (`staging-01`, CTID 133)
+- [x] **7.1 Hôte Docker de staging** (`staging-01`, CTID 133)
   - CT avec `nesting=1,keyctl=1` (ou une VM si c'est instable), Docker + docker-compose.
   - `docker/boutique/` : compose avec nginx, php-fpm (Dockerfile maison) et mariadb. Dockerfile validé par hadolint.
   - **Acceptation** : `docker compose up -d` démarre la pile, et `staging.nexicloud.sio` répond en 200.
 
-- [ ] **7.2 Runner CI** (`ci-01`, CTID 132)
+- [x] **7.2 Runner CI** (`ci-01`, CTID 132)
   - GitLab Runner, Jenkins, ou Gitea Actions / Woodpecker selon le choix fait en 6.1.
   - Pipeline : `lint` → `build` (image Docker) → `deploy-staging` (sur `develop`) → `smoke-test`, puis `deploy-prod` en manuel (sur `main`, via Ansible).
   - **Acceptation** (`tests/phase-07.sh`) : un commit sur `develop` déclenche le pipeline, qui passe au vert, et la modification est visible sur le staging en moins de 5 minutes.

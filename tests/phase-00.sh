@@ -25,6 +25,7 @@ for tool in git gh ansible ansible-lint yamllint shellcheck jq pre-commit; do
   assert_cmd "$tool --version" "$tool" --version
 done
 assert_cmd "gitleaks version" gitleaks version
+assert_cmd "hadolint --version" hadolint --version
 
 section "0.4 Repo GitHub et arborescence"
 for d in infra/proxmox ansible/inventory ansible/group_vars ansible/roles ansible/playbooks \

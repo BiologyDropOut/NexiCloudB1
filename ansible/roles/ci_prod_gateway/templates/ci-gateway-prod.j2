@@ -1,0 +1,10 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Forced command of the CI key: "deploy-prod <sha>" only.
+set -euo pipefail
+read -r action ref extra <<< "${SSH_ORIGINAL_COMMAND:-}"
+if [[ "$action" == deploy-prod && "${ref:-}" =~ ^[0-9a-f]{40}$ && -z "${extra:-}" ]]; then
+  exec sudo -n -u {{ ci_prod_gateway_ansible_user }} /usr/local/bin/ci-deploy-prod "$ref"
+fi
+echo "denied: ${SSH_ORIGINAL_COMMAND:-<empty>}" >&2
+exit 1

@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+# Both keys are restricted to a forced command on the target (gateway script).
+Host staging
+    HostName {{ ci_runner_staging_host }}
+    User {{ ci_runner_staging_user }}
+Host prod-deploy
+    HostName {{ ci_runner_prod_host }}
+    User {{ ci_runner_prod_user }}
+Host *
+    IdentityFile {{ ci_runner_home }}/.ssh/id_ed25519
+    IdentitiesOnly yes
+    StrictHostKeyChecking accept-new
+    BatchMode yes

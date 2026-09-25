@@ -32,7 +32,7 @@ unbound_hosts:
 unbound_services:
   - {name: www, ip: 10.10.10.110}
   - {name: boutique, ip: 10.10.10.110}
-  - {name: staging, ip: 10.10.10.133}
+  - {name: staging, ip: 10.10.10.110}   # through HAProxy (LAN + internal only)
   - {name: git, ip: 10.10.10.110}   # through HAProxy (web + SSH :31913)
   - {name: ci, ip: 10.10.10.132}
   - {name: monitor, ip: 10.10.10.141}

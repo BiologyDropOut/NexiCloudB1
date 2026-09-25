@@ -1,0 +1,40 @@
+---
+# The CI may only run the production code deployment playbook, through
+# ci-gateway-prod (forced command) and one sudo rule towards the Ansible account.
+- name: CI deployment account
+  ansible.builtin.user:
+    name: "{{ ci_prod_gateway_user }}"
+    shell: /bin/bash
+
+- name: Gateway and deployment scripts
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/usr/local/bin/{{ item }}"
+    mode: "0755"
+  loop: [ci-gateway-prod, ci-deploy-prod]
+
+- name: The CI account may only run ci-deploy-prod as the Ansible account
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ ci_prod_gateway_user }}"
+    content: "{{ ci_prod_gateway_user }} ALL=({{ ci_prod_gateway_ansible_user }}) NOPASSWD: /usr/local/bin/ci-deploy-prod\n"
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+- name: SSH directory of the CI account
+  ansible.builtin.file:
+    path: "/home/{{ ci_prod_gateway_user }}/.ssh"
+    state: directory
+    owner: "{{ ci_prod_gateway_user }}"
+    group: "{{ ci_prod_gateway_user }}"
+    mode: "0700"
+
+- name: CI key with a forced command
+  ansible.builtin.copy:
+    dest: "/home/{{ ci_prod_gateway_user }}/.ssh/authorized_keys"
+    content: >-
+      command="/usr/local/bin/ci-gateway-prod",no-agent-forwarding,no-port-forwarding,no-pty,no-X11-forwarding
+      {{ ci_prod_gateway_pubkey }}
+    owner: "{{ ci_prod_gateway_user }}"
+    group: "{{ ci_prod_gateway_user }}"
+    mode: "0600"
+  when: ci_prod_gateway_pubkey | length > 0

@@ -1,0 +1,46 @@
+---
+# Production deployment of the shop code (nexicloud/shop-theme-plugins).
+# Called by the CI (deploy-prod, manual run on main) with -e shop_code_ref=<sha>,
+# and by site.yml with the default ref "main".
+- name: Fetch the shop code on the controller
+  hosts: localhost
+  gather_facts: false
+  vars:
+    shop_code_ref: main
+  tasks:
+    - name: Clone or update shop-theme-plugins (read-only deploy key)
+      ansible.builtin.git:
+        repo: ssh://git@git.nexicloud.sio:31913/nexicloud/shop-theme-plugins.git
+        dest: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/shop-theme-plugins"
+        version: "{{ shop_code_ref }}"
+        accept_newhostkey: true
+        force: true
+      register: shop_code_checkout
+
+- name: Deploy the plugins on the shop front-ends
+  hosts: shop_web
+  become: true
+  vars:
+    shop_code_src: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/shop-theme-plugins/plugins/"
+    shop_code_wp: /usr/local/bin/wp --path=/var/www/boutique --allow-root
+  tasks:
+    - name: Copy the plugins (identical on every front-end)
+      ansible.builtin.copy:
+        src: "{{ shop_code_src }}"
+        dest: /var/www/boutique/wp-content/plugins/
+        owner: root
+        group: root
+        mode: u=rwX,g=rX,o=rX
+
+    - name: Inactive NexiCloud plugins
+      ansible.builtin.command: "{{ shop_code_wp }} plugin list --status=inactive --field=name"
+      register: shop_code_inactive
+      changed_when: false
+      # The database is shared: once, on the first front-end.
+      when: inventory_hostname == ansible_play_hosts[0]
+
+    - name: Activate the NexiCloud plugins
+      ansible.builtin.command: "{{ shop_code_wp }} plugin activate {{ item }}"
+      loop: "{{ shop_code_inactive.stdout_lines | default([]) | select('match', '^nexicloud-') | list }}"
+      when: inventory_hostname == ansible_play_hosts[0]
+      changed_when: true

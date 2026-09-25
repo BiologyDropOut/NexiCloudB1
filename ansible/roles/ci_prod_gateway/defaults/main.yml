@@ -1,0 +1,4 @@
+---
+ci_prod_gateway_user: cideploy
+ci_prod_gateway_ansible_user: nexiadmin
+ci_prod_gateway_pubkey: ""

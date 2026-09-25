@@ -1,0 +1,13 @@
+---
+# Docker from the Debian packages (signed by Debian, security updates through
+# unattended-upgrades). Needs nesting=1,keyctl=1 on the CT (create_ct.sh).
+- name: Install Docker, Compose v2 and Buildx
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose, docker-buildx]
+    state: present
+
+- name: Enable and start Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started

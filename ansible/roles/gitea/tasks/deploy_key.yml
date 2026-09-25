@@ -1,0 +1,25 @@
+---
+# Read-only deploy key of the Ansible controller on shop-theme-plugins
+# (production code deployment, playbooks/shop_code.yml).
+- name: Deploy keys of the repository
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/keys"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+  register: gitea_deploy_keys
+  no_log: true
+
+- name: Add the read-only key of ansible-01
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/keys"
+    method: POST
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: {title: ansible-01, key: "{{ gitea_deploy_pubkey }}", read_only: true}
+    status_code: 201
+  when: (gitea_deploy_pubkey.split(' ')[1]) not in (gitea_deploy_keys.json | map(attribute='key') | join(' '))
+  changed_when: true
+  no_log: true

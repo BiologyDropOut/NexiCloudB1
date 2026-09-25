@@ -1,0 +1,40 @@
+---
+# CI files of shop-theme-plugins, kept in sync from the infrastructure repo on
+# main and develop (a change on develop triggers the pipeline).
+# rstrip=false: lookup('file') would strip the final newline, and every run
+# would then see a difference and commit again.
+- name: Current CI files in the repository
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/contents/{{ item.1 }}?ref={{ item.0 }}"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    status_code: [200, 404]
+  loop: "{{ ['main', 'develop'] | product(gitea_ci_files) | list }}"
+  loop_control:
+    label: "{{ item.0 }}:{{ item.1 }}"
+  register: gitea_ci_current
+  no_log: true
+
+- name: Create or update the CI files
+  ansible.builtin.uri:
+    url: "{{ gitea_api }}/repos/{{ gitea_org }}/{{ gitea_seed_repo }}/contents/{{ item.item.1 }}"
+    method: "{{ 'PUT' if item.status == 200 else 'POST' }}"
+    user: "{{ gitea_admin_user }}"
+    password: "{{ gitea_admin_password }}"
+    force_basic_auth: true
+    body_format: json
+    body: >-
+      {{ {'branch': item.item.0,
+          'message': 'ci: synchronise ' ~ item.item.1 ~ ' depuis NexiCloudB1',
+          'content': lookup('ansible.builtin.file', gitea_seed_dir ~ '/' ~ item.item.1, rstrip=false) | b64encode}
+         | combine({'sha': item.json.sha} if item.status == 200 else {}) }}
+    status_code: [200, 201]
+  loop: "{{ gitea_ci_current.results }}"
+  loop_control:
+    label: "{{ item.item.0 }}:{{ item.item.1 }}"
+  when: >-
+    item.status == 404 or
+    (item.json.content | b64decode) != lookup('ansible.builtin.file', gitea_seed_dir ~ '/' ~ item.item.1, rstrip=false)
+  changed_when: true
+  no_log: true

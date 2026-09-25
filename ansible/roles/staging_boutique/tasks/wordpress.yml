@@ -1,0 +1,27 @@
+---
+- name: Is WordPress installed?
+  ansible.builtin.command: ./compose.sh exec -T php wp --allow-root core is-installed
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  register: staging_boutique_installed
+  changed_when: false
+  failed_when: staging_boutique_installed.rc not in [0, 1]
+
+- name: Install WordPress, WooCommerce and the demo products
+  ansible.builtin.command: ./compose.sh exec -T php bash -c "{{ item }}"
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop:
+    - >-
+      wp --allow-root core install --skip-email --url={{ staging_boutique_url }}
+      --title='Boutique NexiCloud (staging)' --admin_user={{ staging_boutique_admin_user }}
+      --admin_password={{ staging_boutique_admin_password }} --admin_email=staging@nexicloud.sio
+    - wp --allow-root language core install fr_FR --activate
+    - wp --allow-root plugin activate woocommerce wordpress-importer
+    - wp --allow-root rewrite structure '/%postname%/'
+    - >-
+      wp --allow-root import wp-content/plugins/woocommerce/sample-data/sample_products.xml
+      --authors=create --skip=attachment
+  when: staging_boutique_installed.rc == 1
+  changed_when: true
+  no_log: true

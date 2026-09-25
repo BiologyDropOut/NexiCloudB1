@@ -1,0 +1,111 @@
+---
+- name: Tools used by the pipeline jobs
+  ansible.builtin.apt:
+    name: [git, php-cli, curl, jq, openssh-client, tar]
+    state: present
+
+- name: Runner account
+  ansible.builtin.user:
+    name: "{{ ci_runner_user }}"
+    system: true
+    shell: /bin/bash
+    home: "{{ ci_runner_home }}"
+    create_home: true
+
+- name: Install hadolint (checksum verified)
+  ansible.builtin.get_url:
+    url: "https://github.com/hadolint/hadolint/releases/download/v{{ ci_runner_hadolint_version }}/hadolint-linux-x86_64"
+    checksum: "sha256:{{ ci_runner_hadolint_sha256 }}"
+    dest: /usr/local/bin/hadolint
+    mode: "0755"
+
+- name: Download the runner (checksum verified)
+  ansible.builtin.get_url:
+    url: "{{ ci_runner_url }}"
+    checksum: "sha256:{{ ci_runner_sha256 }}"
+    dest: "/usr/local/bin/gitea-runner-{{ ci_runner_version }}"
+    mode: "0755"
+
+- name: Point gitea-runner to the pinned version
+  ansible.builtin.file:
+    src: "/usr/local/bin/gitea-runner-{{ ci_runner_version }}"
+    dest: /usr/local/bin/gitea-runner
+    state: link
+  notify: Restart gitea-runner
+
+- name: SSH key of the runner (staging and production gateways)
+  ansible.builtin.command: ssh-keygen -q -t ed25519 -N "" -C "{{ ci_runner_user }}@{{ inventory_hostname }}" -f {{ ci_runner_home }}/.ssh/id_ed25519
+  args:
+    creates: "{{ ci_runner_home }}/.ssh/id_ed25519"
+  become: true
+  become_user: "{{ ci_runner_user }}"
+
+- name: Read the runner public key
+  ansible.builtin.slurp:
+    src: "{{ ci_runner_home }}/.ssh/id_ed25519.pub"
+  register: ci_runner_pubkey_file
+
+- name: Share the public key with the other plays
+  ansible.builtin.set_fact:
+    ci_runner_pubkey: "{{ ci_runner_pubkey_file.content | b64decode | trim }}"
+
+- name: SSH aliases used by the pipeline
+  ansible.builtin.template:
+    src: ssh_config.j2
+    dest: "{{ ci_runner_home }}/.ssh/config"
+    owner: "{{ ci_runner_user }}"
+    group: "{{ ci_runner_user }}"
+    mode: "0600"
+
+- name: Runner configuration
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ ci_runner_home }}/config.yaml"
+    owner: "{{ ci_runner_user }}"
+    group: "{{ ci_runner_user }}"
+    mode: "0640"
+  notify: Restart gitea-runner
+
+- name: Is the runner registered?
+  ansible.builtin.stat:
+    path: "{{ ci_runner_home }}/.runner"
+  register: ci_runner_registration
+
+- name: Register the runner
+  when: not ci_runner_registration.stat.exists
+  block:
+    - name: Registration token (generated on the Gitea server)
+      ansible.builtin.command: >-
+        gitea --config /etc/gitea/app.ini --work-path /var/lib/gitea actions generate-runner-token
+      delegate_to: "{{ ci_runner_git_server }}"
+      become: true
+      become_user: git
+      register: ci_runner_token
+      changed_when: false
+      no_log: true
+
+    - name: Register with Gitea
+      ansible.builtin.command: >-
+        gitea-runner register --no-interactive --config {{ ci_runner_home }}/config.yaml
+        --instance {{ ci_runner_instance }} --token {{ ci_runner_token.stdout | trim }}
+        --name {{ ci_runner_name }} --labels {{ ci_runner_labels | join(',') }}
+      args:
+        chdir: "{{ ci_runner_home }}"
+      become: true
+      become_user: "{{ ci_runner_user }}"
+      changed_when: true
+      no_log: true
+
+- name: Systemd unit
+  ansible.builtin.template:
+    src: gitea-runner.service.j2
+    dest: /etc/systemd/system/gitea-runner.service
+    mode: "0644"
+  notify: Restart gitea-runner
+
+- name: Enable and start the runner
+  ansible.builtin.systemd_service:
+    name: gitea-runner
+    enabled: true
+    state: started
+    daemon_reload: true

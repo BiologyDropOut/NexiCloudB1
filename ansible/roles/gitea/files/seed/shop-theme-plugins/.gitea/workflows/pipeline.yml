@@ -1,0 +1,78 @@
+---
+# CI/CD of the shop code (task 7.2), managed from the infrastructure repo
+# (ansible/roles/gitea/files/seed). Runs on ci-01 (label "nexicloud", host mode).
+#   push on develop       : lint -> build -> deploy-staging -> smoke-test
+#   manual run on main    : lint -> build -> deploy-prod (Ansible, production)
+# The runner can only reach staging-01 and ansible-01 through gateway scripts
+# (forced SSH commands): build/deploy of a commit, nothing else.
+name: pipeline
+
+"on":
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# One run at a time: a deployment and its smoke test must not be interleaved
+# with another run (the smoke test checks that its own commit is deployed).
+concurrency:
+  group: shop-theme-plugins-pipeline
+  cancel-in-progress: false
+
+env:
+  SRC: src
+
+jobs:
+  lint:
+    runs-on: nexicloud
+    steps:
+      - name: Checkout
+        run: &checkout |
+          rm -rf "$SRC"
+          git clone -q --branch "$GITHUB_REF_NAME" \
+            "http://oauth2:${{ gitea.token }}@git.nexicloud.sio/$GITHUB_REPOSITORY.git" "$SRC"
+          git -C "$SRC" checkout -q "$GITHUB_SHA"
+      - name: PHP syntax
+        run: find "$SRC" -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Dockerfile
+        run: hadolint "$SRC/docker/Dockerfile"
+
+  build:
+    needs: lint
+    runs-on: nexicloud
+    steps:
+      - name: Checkout
+        run: *checkout
+      - name: Build the image on staging-01 (context sent over SSH)
+        run: tar -C "$SRC" --exclude=.git -c . | ssh staging build "$GITHUB_SHA"
+
+  deploy-staging:
+    needs: build
+    if: gitea.ref_name == 'develop'
+    runs-on: nexicloud
+    steps:
+      - name: Deploy on the staging stack
+        run: ssh staging deploy "$GITHUB_SHA"
+
+  smoke-test:
+    needs: deploy-staging
+    runs-on: nexicloud
+    steps:
+      - name: Staging serves the deployed commit
+        run: |
+          deployed=$(ssh staging status)
+          if ! grep -q "boutique-app:$GITHUB_SHA" <<< "$deployed"; then
+            echo "::error::staging runs '$deployed', expected commit $GITHUB_SHA"; exit 1
+          fi
+          page=$(curl -fsS --max-time 20 http://staging.nexicloud.sio/) || { echo "::error::staging does not answer"; exit 1; }
+          if ! grep -q 'nexicloud-demo-banner' <<< "$page"; then
+            echo "::error::demo banner missing on staging"; exit 1
+          fi
+          echo "staging OK with commit $GITHUB_SHA"
+
+  deploy-prod:
+    needs: build
+    if: gitea.ref_name == 'main' && gitea.event_name == 'workflow_dispatch'
+    runs-on: nexicloud
+    steps:
+      - name: Deploy to production through Ansible
+        run: ssh prod-deploy deploy-prod "$GITHUB_SHA"

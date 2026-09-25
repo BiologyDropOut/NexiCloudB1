@@ -15,3 +15,7 @@ haproxy_git_host: git.nexicloud.sio
 haproxy_git_http_port: 3000
 haproxy_git_ssh_port: 31913
 haproxy_git_ssh_backend_port: 2222
+# Staging: only the home LAN and the internal network (403 for everyone else).
+haproxy_staging_server: "{{ 'staging-01' if 'staging-01' in groups['all'] else '' }}"
+haproxy_staging_host: staging.nexicloud.sio
+haproxy_staging_allowed: [192.168.1.0/24, 10.10.10.0/24, 127.0.0.0/8]

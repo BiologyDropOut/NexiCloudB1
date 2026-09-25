@@ -30,6 +30,7 @@ tests/phase-00.sh       # une phase
 | Site Corporate (Nginx ×4, HAProxy + Keepalived ×2) | `corp-web-01..04`, `corp-lb-01..02` | `http://www.nexicloud.sio` (VIP `10.10.10.110`, host `:80`), stats `:12256` | [`docs/runbooks/corporate.md`](docs/runbooks/corporate.md) |
 | Boutique WooCommerce (Nginx + PHP-FPM ×2, MariaDB maître/esclave) | `shop-web-01..02`, `shop-db-master`, `shop-db-slave` | `http://boutique.nexicloud.sio` (via la VIP, sessions sticky) | [`docs/runbooks/shop.md`](docs/runbooks/shop.md) |
 | Git interne (Gitea) | `git-01` (131) | `http://git.nexicloud.sio/`, SSH `git.nexicloud.sio:31913` | [`docs/runbooks/git.md`](docs/runbooks/git.md) |
+| Staging Docker + CI/CD (Gitea Actions) | `staging-01` (133), `ci-01` (132) | `http://staging.nexicloud.sio` (réseau maison et interne uniquement) | [`docs/runbooks/ci.md`](docs/runbooks/ci.md) |
 | DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53` (interne), `192.168.1.222:53` (réseau maison, vue dédiée) | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
 
 Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`infra/proxmox/nat/`](infra/proxmox/nat/README.md). Plan complet : [`docs/ip-plan.md`](docs/ip-plan.md).
@@ -45,4 +46,5 @@ Réseau interne `10.10.10.0/24` sur `vmbr1`, NAT et redirections de ports via [`
 | 4 : Corporate HA | ✅ terminée (tag `phase-04-corporate`) |
 | 5 : Boutique | ✅ terminée (tag `phase-05-boutique`) |
 | 6 : Git | ✅ terminée (tag `phase-06-git`) |
-| 7 à 12 | ⬜ à faire |
+| 7 : Staging et CI | ✅ terminée (tag `phase-07-ci`) |
+| 8 à 12 | ⬜ à faire |
