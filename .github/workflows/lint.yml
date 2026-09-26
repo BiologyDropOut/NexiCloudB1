@@ -37,8 +37,10 @@ jobs:
       # does not decrypt the vault: a dummy file is enough.
       - name: Dummy vault password
         run: echo "not-the-real-password" > ~/.vault_pass
+      # Explicit path: the runner image ships a system Ansible whose collections
+      # ansible-lint (pipx) does not see; ~/.ansible/collections is always searched.
       - name: Collections used by the roles
-        run: ansible-galaxy collection install -r ansible/requirements.yml
+        run: ansible-galaxy collection install -r ansible/requirements.yml -p ~/.ansible/collections --force
       - name: ansible-lint on ansible/
         run: |
           if [ -z "$(git ls-files 'ansible/*.yml' 'ansible/*.yaml')" ]; then
