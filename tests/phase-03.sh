@@ -38,10 +38,13 @@ n_hosts=$(jq -r '._meta.hostvars | length' <<< "$inv" 2>/dev/null || echo 0)
 n_ok=$(grep -c 'SUCCESS' <<< "$ping_out" || true)
 if (( n_hosts > 0 && n_ok == n_hosts )); then pass "ansible all -m ping: $n_ok/$n_hosts SUCCESS"; else fail "ansible all -m ping: $n_ok/$n_hosts SUCCESS"; fi
 
-# Idempotence: a run of site.yml must change nothing (changed=0 everywhere).
+# Idempotence (CLAUDE.md): the SECOND run of site.yml changes nothing. A first
+# run converges (it may legitimately apply security updates published since
+# the last run, e.g. a PHP point release), then the second must be changed=0.
+"$ANSIBLE" ansible-playbook playbooks/site.yml >/dev/null 2>&1 || true
 recap=$("$ANSIBLE" ansible-playbook playbooks/site.yml 2>&1 | grep -E ': ok=[0-9]+' || true)
 if [[ -n "$recap" ]] && ! grep -qvE 'changed=0 +unreachable=0 +failed=0' <<< "$recap"; then
-  pass "site.yml is idempotent (changed=0 on $(wc -l <<< "$recap") hosts)"
+  pass "site.yml idempotent: 2nd run changed=0 on $(wc -l <<< "$recap") hosts"
 else
   fail "site.yml is idempotent: $(tr -s ' ' <<< "$recap" | tr '\n' ';')"
 fi
