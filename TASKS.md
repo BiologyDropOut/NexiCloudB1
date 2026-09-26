@@ -160,12 +160,13 @@
 
 ## Phase 9 : Sauvegardes (tag `phase-09-backup`)
 
-- [ ] **9.1 Politique de sauvegarde**
+- [x] **9.1 Politique de sauvegarde**
   - `vzdump` planifié de tous les CT (snapshot, rétention 7 jours).
   - `mysqldump` quotidien depuis l'**esclave**, plus l'archivage des binlogs pour permettre une restauration à un instant précis.
   - Documenter RPO/RTO dans `docs/runbooks/sauvegarde-restauration.md`.
+  - Écart validé (2026-09-26) : disque de sauvegarde dédié de 65 Go, rétention de 7 jours pour les CT critiques (BDD, Gitea) et de 3 sauvegardes pour les autres (voir le runbook).
 
-- [ ] **9.2 Test de restauration**
+- [x] **9.2 Test de restauration**
   - **Acceptation** (`tests/phase-09.sh`) : restaurer le dernier dump dans un CT temporaire, vérifier que le nombre de commandes et de produits est identique à la production, puis détruire le CT temporaire.
 
 ---

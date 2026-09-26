@@ -1,0 +1,11 @@
+# Managed by infra/proxmox/setup_backup.sh (task 9.1)
+[Unit]
+Description=NexiCloud backup: archive of the MariaDB primary binlogs
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

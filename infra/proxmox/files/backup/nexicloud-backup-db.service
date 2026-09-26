@@ -1,0 +1,9 @@
+# Managed by infra/proxmox/setup_backup.sh (task 9.1)
+[Unit]
+Description=NexiCloud backup: mariadb-dump of the shop from the replica
+RequiresMountsFor=/mnt/pve-backup
+After=pve-guests.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nexicloud-backup db

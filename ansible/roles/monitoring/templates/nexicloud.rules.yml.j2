@@ -50,3 +50,18 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: "Moins de 15 % d'espace libre sur {{ '{{' }} $labels.instance {{ '}}' }} ({{ '{{' }} $labels.mountpoint {{ '}}' }})"
+
+      # Backups (phase 9): metrics written on the host by nexicloud-backup.
+      - alert: BackupTooOld
+        expr: time() - nexicloud_backup_last_timestamp_seconds{kind!="binlogs"} > 26 * 3600
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: "Aucune sauvegarde {{ '{{' }} $labels.kind {{ '}}' }} {{ '{{' }} $labels.vmid {{ '}}' }} depuis plus de 26 h"
+
+      - alert: BinlogArchiveLate
+        expr: time() - nexicloud_backup_last_timestamp_seconds{kind="binlogs"} > 45 * 60
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Binlogs non archivés depuis plus de 45 min : le RPO de 15 min n'est plus tenu"

@@ -1,0 +1,9 @@
+# Managed by infra/proxmox/setup_backup.sh (task 9.1)
+[Unit]
+Description=NexiCloud backup: archive of the shared WordPress uploads
+RequiresMountsFor=/mnt/pve-backup
+After=pve-guests.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nexicloud-backup files
