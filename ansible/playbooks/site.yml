@@ -28,3 +28,6 @@
 
 - name: Shop code in production (branch main)
   ansible.builtin.import_playbook: shop_code.yml
+
+- name: Monitoring
+  ansible.builtin.import_playbook: monitoring.yml

@@ -1,0 +1,54 @@
+---
+- name: Install Prometheus, Alertmanager and the blackbox exporter
+  ansible.builtin.apt:
+    name: [prometheus, prometheus-alertmanager, prometheus-blackbox-exporter]
+    state: present
+    install_recommends: false
+
+# Rules first: promtool check config requires the rule file to exist.
+- name: Alert rules
+  ansible.builtin.template:
+    src: nexicloud.rules.yml.j2
+    dest: /etc/prometheus/nexicloud.rules.yml
+    mode: "0644"
+    validate: /usr/bin/promtool check rules %s
+  notify: Reload prometheus
+
+- name: Prometheus configuration (targets generated from the inventory)
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    mode: "0644"
+    validate: /usr/bin/promtool check config %s
+  notify: Reload prometheus
+
+- name: Retention and listen address
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus
+    content: |
+      # Managed by Ansible (role monitoring)
+      ARGS="--storage.tsdb.retention.time={{ monitoring_retention }} --web.enable-lifecycle"
+    mode: "0644"
+  notify: Restart prometheus
+
+- name: Alertmanager configuration
+  ansible.builtin.template:
+    src: alertmanager.yml.j2
+    dest: /etc/prometheus/alertmanager.yml
+    mode: "0644"
+    validate: /usr/bin/amtool check-config %s
+  notify: Restart alertmanager
+
+- name: Blackbox exporter configuration
+  ansible.builtin.template:
+    src: blackbox.yml.j2
+    dest: /etc/prometheus/blackbox.yml
+    mode: "0644"
+  notify: Restart blackbox
+
+- name: Enable and start the services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: [prometheus, prometheus-alertmanager, prometheus-blackbox-exporter]

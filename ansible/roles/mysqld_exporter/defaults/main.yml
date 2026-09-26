@@ -1,0 +1,4 @@
+---
+mysqld_exporter_user: exporter
+mysqld_exporter_password: "{{ vault_mysqld_exporter_password }}"
+mysqld_exporter_socket: /run/mysqld/mysqld.sock

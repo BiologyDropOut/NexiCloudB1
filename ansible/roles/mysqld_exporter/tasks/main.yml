@@ -1,0 +1,59 @@
+---
+# Account created on the primary and replicated to the replica. Read-only
+# rights; REPLICA MONITOR for SHOW REPLICA STATUS (replication lag).
+- name: Exporter account (read-only)
+  community.mysql.mysql_user:
+    name: "{{ mysqld_exporter_user }}"
+    host: localhost
+    password: "{{ mysqld_exporter_password }}"
+    priv: "*.*:PROCESS,REPLICATION CLIENT,REPLICA MONITOR,SELECT"
+    login_unix_socket: "{{ mysqld_exporter_socket }}"
+  when: mariadb_role == 'master'
+  no_log: true
+
+- name: Install the MySQL exporter
+  ansible.builtin.apt:
+    name: prometheus-mysqld-exporter
+    state: present
+    install_recommends: false
+
+# The package starts the service before the credentials exist: it fails
+# repeatedly and systemd then refuses any start ("repeated too quickly").
+# Harmless when there is nothing to clear, hence unconditional.
+- name: Clear a failed start left by the package installation
+  ansible.builtin.command: systemctl reset-failed prometheus-mysqld-exporter
+  changed_when: false
+  failed_when: false
+
+- name: Configuration directory (holds a password)
+  ansible.builtin.file:
+    path: /etc/prometheus
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0750"
+
+- name: Exporter credentials
+  ansible.builtin.template:
+    src: my.cnf.j2
+    dest: /etc/prometheus/.mysqld_exporter.cnf
+    owner: prometheus
+    group: prometheus
+    mode: "0600"
+  diff: false
+  notify: Restart mysqld exporter
+
+- name: Exporter options
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-mysqld-exporter
+    content: |
+      # Managed by Ansible (role mysqld_exporter)
+      ARGS="--config.my-cnf=/etc/prometheus/.mysqld_exporter.cnf --collect.slave_status"
+    mode: "0644"
+  notify: Restart mysqld exporter
+
+- name: Enable and start the MySQL exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-mysqld-exporter
+    enabled: true
+    state: started

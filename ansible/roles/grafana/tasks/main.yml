@@ -1,0 +1,56 @@
+---
+- name: Download Grafana (checksum verified)
+  ansible.builtin.get_url:
+    url: "https://dl.grafana.com/oss/release/grafana_{{ grafana_version }}_amd64.deb"
+    checksum: "sha256:{{ grafana_sha256 }}"
+    dest: "/var/cache/grafana_{{ grafana_version }}_amd64.deb"
+    mode: "0644"
+
+- name: Install Grafana
+  ansible.builtin.apt:
+    deb: "/var/cache/grafana_{{ grafana_version }}_amd64.deb"
+
+- name: Configuration (no sign-up, no anonymous access, no phoning home)
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: /etc/grafana/grafana.ini
+    owner: root
+    group: grafana
+    mode: "0640"
+  diff: false
+  notify: Restart grafana
+
+- name: Provisioned datasource and dashboard provider
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/grafana/provisioning/{{ item.dest }}"
+    owner: root
+    group: grafana
+    mode: "0640"
+  loop:
+    - {src: datasource.yml.j2, dest: datasources/nexicloud.yml}
+    - {src: dashboards.yml.j2, dest: dashboards/nexicloud.yml}
+  notify: Restart grafana
+
+- name: Dashboard directory
+  ansible.builtin.file:
+    path: /var/lib/grafana/dashboards
+    state: directory
+    owner: root
+    group: grafana
+    mode: "0750"
+
+- name: NexiCloud Overview dashboard (versioned JSON)
+  ansible.builtin.copy:
+    src: dashboards/
+    dest: /var/lib/grafana/dashboards/
+    owner: root
+    group: grafana
+    mode: "0640"
+
+- name: Enable and start Grafana
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    enabled: true
+    state: started
+    daemon_reload: true

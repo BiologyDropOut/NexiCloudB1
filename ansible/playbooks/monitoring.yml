@@ -1,0 +1,28 @@
+---
+- name: Node exporter on every CT
+  hosts: all
+  become: true
+  roles:
+    - node_exporter
+
+- name: MariaDB exporter, primary first (the account is replicated)
+  hosts: shop_db
+  become: true
+  order: sorted
+  serial: 1
+  roles:
+    - mysqld_exporter
+
+- name: HAProxy metrics endpoint (one load-balancer at a time)
+  hosts: corp_lb
+  become: true
+  serial: 1
+  roles:
+    - haproxy
+
+- name: Prometheus, Alertmanager, blackbox and Grafana
+  hosts: monitoring
+  become: true
+  roles:
+    - monitoring
+    - grafana

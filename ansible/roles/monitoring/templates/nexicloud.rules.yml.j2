@@ -1,0 +1,52 @@
+# {{ ansible_managed }}
+groups:
+  - name: nexicloud
+    rules:
+      - alert: InstanceDown
+        expr: up == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ '{{' }} $labels.instance {{ '}}' }} ({{ '{{' }} $labels.job {{ '}}' }}) ne répond plus"
+
+      - alert: HttpProbeFailed
+        expr: probe_success == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "Sonde HTTP en échec : {{ '{{' }} $labels.instance {{ '}}' }}"
+
+      - alert: HAProxyServerDown
+        expr: haproxy_server_status{state="DOWN"} == 1
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "HAProxy {{ '{{' }} $labels.instance {{ '}}' }} : {{ '{{' }} $labels.proxy {{ '}}' }}/{{ '{{' }} $labels.server {{ '}}' }} DOWN"
+
+      - alert: MariaDBReplicationBroken
+        expr: mysql_slave_status_slave_io_running == 0 or mysql_slave_status_slave_sql_running == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Réplication arrêtée sur {{ '{{' }} $labels.instance {{ '}}' }}"
+
+      - alert: MariaDBReplicationLag
+        expr: mysql_slave_status_seconds_behind_master > 5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Retard de réplication {{ '{{' }} $value {{ '}}' }} s sur {{ '{{' }} $labels.instance {{ '}}' }}"
+
+      - alert: NodeMemoryLow
+        expr: node_memory_MemAvailable_bytes{instance="pve"} / node_memory_MemTotal_bytes{instance="pve"} < {{ monitoring_host_memory_min_ratio }}
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "RAM libre du node sous {{ (monitoring_host_memory_min_ratio * 100) | int }} % (seuil d'arrêt de CLAUDE.md)"
+
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|fuse.*"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|fuse.*"} < 0.15
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Moins de 15 % d'espace libre sur {{ '{{' }} $labels.instance {{ '}}' }} ({{ '{{' }} $labels.mountpoint {{ '}}' }})"

@@ -1,0 +1,62 @@
+# {{ ansible_managed }}
+global:
+  scrape_interval: {{ monitoring_scrape_interval }}
+  evaluation_interval: {{ monitoring_scrape_interval }}
+
+rule_files:
+  - /etc/prometheus/nexicloud.rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # One target per CT, labelled with its inventory name, plus the host.
+  - job_name: node
+    static_configs:
+{% for host in monitoring_node_targets %}
+      - targets: ["{{ hostvars[host].ansible_host }}:9100"]
+        labels: {instance: "{{ host }}", group: "{{ hostvars[host].group_names | first }}"}
+{% endfor %}
+      - targets: ["{{ monitoring_host_target.address }}"]
+        labels: {instance: "{{ monitoring_host_target.name }}", group: host}
+
+  - job_name: haproxy
+    static_configs:
+{% for host in groups['corp_lb'] %}
+      - targets: ["{{ hostvars[host].ansible_host }}:{{ monitoring_haproxy_port }}"]
+        labels: {instance: "{{ host }}"}
+{% endfor %}
+
+  - job_name: mysqld
+    static_configs:
+{% for host in groups['shop_db'] %}
+      - targets: ["{{ hostvars[host].ansible_host }}:{{ monitoring_mysqld_port }}"]
+        labels: {instance: "{{ host }}", role: "{{ hostvars[host].mariadb_role }}"}
+{% endfor %}
+
+  # HTTP probes through the VIP (services) and on each Corporate backend.
+  - job_name: blackbox_http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+{% for url in monitoring_http_probes %}
+          - {{ url }}
+{% endfor %}
+{% for host in groups['corp_web'] %}
+          - http://{{ hostvars[host].ansible_host }}{{ monitoring_backend_probe_path }}
+{% endfor %}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

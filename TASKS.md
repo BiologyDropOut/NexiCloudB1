@@ -150,7 +150,7 @@
 
 ## Phase 8 : Supervision (tag `phase-08-monitoring`)
 
-- [ ] **8.1 Stack de supervision** (`monitor-01`, CTID 141)
+- [x] **8.1 Stack de supervision** (`monitor-01`, CTID 141)
   - Au choix, Prometheus + Grafana + Alertmanager, ou Zabbix.
   - Collecte : node_exporter sur tous les CT, exporter HAProxy, exporter MySQL (avec le lag de réplication), sondes HTTP (blackbox).
   - Tableau de bord « NexiCloud Overview » exporté en JSON dans le repo.

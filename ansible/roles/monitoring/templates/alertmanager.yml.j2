@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# No mail server in the PoC: alerts are visible in Alertmanager and Grafana.
+# A notification receiver (webhook, ntfy, chat) can be added under receivers.
+route:
+  receiver: default
+  group_by: [alertname, instance]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+receivers:
+  - name: default

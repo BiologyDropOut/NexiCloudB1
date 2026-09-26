@@ -1,0 +1,5 @@
+---
+- name: Restart mysqld exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-mysqld-exporter
+    state: restarted
