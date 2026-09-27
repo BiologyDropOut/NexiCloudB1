@@ -1,0 +1,7 @@
+scenario,backends,users,duration_s,transactions,rps,ok,errors,error_pct,p50_ms,p95_ms,p99_ms,max_ms,client_cpu,backends_cpu,lbs_cpu,host_mem_avail_pct,distribution
+avant,3,50,60,18706,311.7,18706,0,0,70,460,750,1400,.98,.09,.38,60,corp-web-01=6243 corp-web-02=6244 corp-web-03=6244 corp-web-04=0 
+avant,3,100,60,19286,321.4,19286,0,0,60,1030,1570,2740,.98,.09,.39,61,corp-web-01=6436 corp-web-02=6436 corp-web-03=6436 corp-web-04=0 
+avant,3,200,60,18891,314.8,18891,0,0,60,2260,3480,5610,.98,.09,.39,60,corp-web-01=6314 corp-web-02=6315 corp-web-03=6315 corp-web-04=0 
+apres,4,50,60,18838,313.9,18838,0,0,70,470,740,1650,.98,.09,.39,60,corp-web-01=4716 corp-web-02=4717 corp-web-03=4717 corp-web-04=4717 
+apres,4,100,60,18575,309.5,18575,0,0,70,1120,1740,3530,.98,.09,.39,60,corp-web-01=4648 corp-web-02=4649 corp-web-03=4648 corp-web-04=4648 
+apres,4,200,60,18708,311.8,18708,0,0,70,2500,3380,6110,.98,.09,.39,60,corp-web-01=4692 corp-web-02=4692 corp-web-03=4691 corp-web-04=4692 

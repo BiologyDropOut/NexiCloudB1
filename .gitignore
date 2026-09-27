@@ -12,3 +12,6 @@ backups/*
 !ansible/playbooks/files/pve-root-ca.pem
 # Public certificate of the internal CA (its key is in the vault): versioned.
 !ansible/pki/nexicloud-ca.pem
+
+# Python bytecode
+__pycache__/

@@ -183,7 +183,7 @@
   - Rate-limiting HAProxy (stick-tables), `fail2ban` avec une jail sur les logs HAProxy/Nginx.
   - **Acceptation** (`tests/phase-10.sh`) : `siege -c 200 -t 30S` depuis le CT de test entraîne le bannissement de l'IP attaquante (visible dans `fail2ban-client status`), pendant qu'un client légitime continue d'obtenir des 200. On débannit ensuite.
 
-- [ ] **10.3 Test de montée en charge**
+- [x] **10.3 Test de montée en charge**
   - `siege` progressif (50, 100, 200 utilisateurs) sur la VIP Corporate, avec le CT de test exclu de fail2ban.
   - **Acceptation** : un rapport `docs/test-reports/charge.md` contient le débit, la latence p95, le taux d'erreurs et des captures des métriques, avant et après le scale-out.
 

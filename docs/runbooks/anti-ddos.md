@@ -30,6 +30,12 @@ pct exec 115 -- nft list set inet f2b-table addr-set-haproxy-ratelimit
 # Débannir une IP (sur les deux load-balancers)
 for ct in 115 116; do pct exec $ct -- fail2ban-client set haproxy-ratelimit unbanip <ip>; done
 
+# Exempter temporairement une IP (test de charge), jusqu'au prochain rechargement de HAProxy
+for ct in 115 116; do
+  pct exec $ct -- bash -c 'echo "add acl /etc/haproxy/trusted_src.acl <ip>" | socat stdio /run/haproxy/admin.sock'
+  pct exec $ct -- fail2ban-client set haproxy-ratelimit addignoreip <ip>
+done
+
 # Exempter durablement une IP : l'ajouter à security_trusted_ips, puis
 infra/proxmox/ansible.sh ansible-playbook playbooks/corporate.yml --limit corp_lb
 ```

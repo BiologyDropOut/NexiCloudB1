@@ -4,6 +4,7 @@
 |---|---|---|---|
 | 10.1 HTTPS | 2026-09-27 | ✅ 23/23 PASS (1ʳᵉ tentative du test) | CA interne ECDSA P-384 avec contraintes de nom (`infra/proxmox/create_ca.sh`, clé dans le vault), certificats émis par Ansible pour les deux load-balancers. **`curl --cacert ca.pem https://www.nexicloud.sio` → 200, HTTP → 301**, via le port 443 du host (ouverture validée le 2026-09-27). Les 5 sites en HTTPS depuis `test-01` (certificat vérifié grâce à la CA installée sur tous les CT). HSTS et en-têtes de sécurité, `Server` masqué, TLS 1.0/1.1 refusés, TLS 1.2/1.3 acceptés, HTTP/2. Stats HAProxy en HTTPS. Plus aucun lien `http://` dans la boutique. `site.yml` : `changed=0` à la 2ᵉ exécution. **Non-régression** des phases 4 à 8, adaptées à HTTPS : toutes vertes, y compris le pipeline CI (clone et smoke test en HTTPS) |
 | 10.2 Anti-DDoS | 2026-09-27 | ✅ 11/11 PASS (1ʳᵉ tentative du test) | Limitation HAProxy (stick-table, 429 au-delà de 500 req/10 s par IP, `timeout http-request` contre Slowloris) et fail2ban sur les deux load-balancers (journal HAProxy, ban nftables de 10 min). **`siege -c 200 -t 30S` depuis `test-01`** : 494 requêtes servies, puis des 429, puis **ban de `10.10.10.100`** (1 036 réponses 429 comptées, IP visible dans `fail2ban-client status` et dans le set nftables). L'attaquant banni n'obtient plus aucune réponse, et **le client légitime (le host) obtient 90/90 HTTP 200 pendant l'attaque**. Débannissement, puis `test-01` retrouve un 200. `corporate.yml` et `test_client.yml` : `changed=0` à la 2ᵉ exécution |
+| 10.3 Montée en charge | 2026-09-27 | ✅ rapport `docs/test-reports/charge.md` | `siege` progressif (50, 100, 200 utilisateurs, 60 s) sur la VIP en HTTPS, avant (3 backends) et après (4 backends) le scale-out, avec `test-01` exempté à chaud de la limitation et de fail2ban, puis rétabli. **≈ 845 req/s, 0 % d'erreurs sur 304 000 requêtes, p95 100 / 200 / 610-640 ms.** Aucun gain avec le 4ᵉ backend : les backends sont quasi inactifs (0,18 vCPU), et le coût est dans le TLS (client et load-balancer actif). Soit 6 fois le besoin estimé en pointe |
 
 ## Incidents pendant la tâche 10.1
 
@@ -15,3 +16,10 @@
 ## Incidents pendant la tâche 10.2
 
 - Essai manuel avant l'écriture du test : HAProxy renvoyait bien les 429 (14 427 lignes), mais fail2ban n'en comptait aucune. Avec le backend `systemd`, fail2ban préfixe chaque ligne par `<hôte> haproxy[<pid>]:`, alors que le filtre était ancré sur l'IP en début de ligne. Corrigé avec `%(__prefix_line)s` (inclusion de `common.conf`), puis vérifié avec `fail2ban-regex` sur un export du journal : 1 934 lignes reconnues sur 2 000, contre 0 avant.
+
+## Incidents pendant la tâche 10.3
+
+- **Coupure du node** (redémarrage vers 19:40) juste après le lancement d'un premier `charge.sh`. Il n'y a eu aucune incidence : les réglages à chaud (exemption de `test-01`, maintenance de `corp-web-04`) étaient en mémoire et ont disparu avec le redémarrage. Seul un `results.csv` vide restait, et il a été supprimé. J'ai vérifié les 17 CT, les serveurs HAProxy, les 5 sites en HTTPS, la réplication et le disque de sauvegarde.
+- 1ᵉʳ essai à blanc : aucune ligne de `siege` lue, à cause des codes couleur ANSI dans son journal. Ils sont retirés avant l'analyse.
+- 1ʳᵉ série complète : le client `test-01` (1 vCPU) saturait, ce qui la rendait non représentative (voir le rapport). Le script donne maintenant 4 vCPU au client pendant le test, puis rétablit sa configuration.
+- Pour exempter `test-01` à chaud sans toucher à la configuration, la liste des IP exemptées de la limitation est passée dans un fichier ACL (`/etc/haproxy/trusted_src.acl`, géré par Ansible), et `socat` a été ajouté au rôle `haproxy`.

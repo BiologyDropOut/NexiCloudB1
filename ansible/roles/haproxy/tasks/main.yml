@@ -1,11 +1,18 @@
 ---
-- name: Install HAProxy
+- name: Install HAProxy (and socat for its runtime API)
   ansible.builtin.apt:
-    name: haproxy
+    name: [haproxy, socat]
     state: present
 
 - name: TLS certificate
   ansible.builtin.import_tasks: tls.yml
+
+- name: Sources exempted from the rate limit (task 10.2)
+  ansible.builtin.copy:
+    content: "{{ (['127.0.0.0/8'] + security_trusted_ips) | join('\n') }}\n"
+    dest: /etc/haproxy/trusted_src.acl
+    mode: "0644"
+  notify: Reload haproxy
 
 - name: Configure HAProxy
   ansible.builtin.template:

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="340" viewBox="0 0 640 340" font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect width="640" height="340" fill="#ffffff"/>
+<text x="64" y="22" font-size="15" font-weight="bold" fill="#1f2328">CPU consommé par les backends Nginx (somme)</text>
+<line x1="64" x2="624" y1="276.0" y2="276.0" stroke="#e5e7eb"/>
+<text x="58" y="280.0" text-anchor="end" fill="#57606a">0</text>
+<line x1="64" x2="624" y1="230.4" y2="230.4" stroke="#e5e7eb"/>
+<text x="58" y="234.4" text-anchor="end" fill="#57606a">0.2</text>
+<line x1="64" x2="624" y1="184.8" y2="184.8" stroke="#e5e7eb"/>
+<text x="58" y="188.8" text-anchor="end" fill="#57606a">0.4</text>
+<line x1="64" x2="624" y1="139.2" y2="139.2" stroke="#e5e7eb"/>
+<text x="58" y="143.2" text-anchor="end" fill="#57606a">0.6</text>
+<line x1="64" x2="624" y1="93.6" y2="93.6" stroke="#e5e7eb"/>
+<text x="58" y="97.6" text-anchor="end" fill="#57606a">0.8</text>
+<line x1="64" x2="624" y1="48.0" y2="48.0" stroke="#e5e7eb"/>
+<text x="58" y="52.0" text-anchor="end" fill="#57606a">1</text>
+<text x="14" y="162.0" transform="rotate(-90 14 162.0)" text-anchor="middle" fill="#57606a">vCPU</text>
+<rect x="92.0" y="235.0" width="63.3" height="41.0" fill="#8a94a6"/>
+<text x="123.7" y="231.0" text-anchor="middle" font-size="10" fill="#1f2328">0.18</text>
+<rect x="157.3" y="232.7" width="63.3" height="43.3" fill="#2f6fdb"/>
+<text x="189.0" y="228.7" text-anchor="middle" font-size="10" fill="#1f2328">0.19</text>
+<text x="157.3" y="294" text-anchor="middle" fill="#1f2328">50 utilisateurs</text>
+<rect x="278.7" y="235.0" width="63.3" height="41.0" fill="#8a94a6"/>
+<text x="310.3" y="231.0" text-anchor="middle" font-size="10" fill="#1f2328">0.18</text>
+<rect x="344.0" y="232.7" width="63.3" height="43.3" fill="#2f6fdb"/>
+<text x="375.7" y="228.7" text-anchor="middle" font-size="10" fill="#1f2328">0.19</text>
+<text x="344.0" y="294" text-anchor="middle" fill="#1f2328">100 utilisateurs</text>
+<rect x="465.3" y="235.0" width="63.3" height="41.0" fill="#8a94a6"/>
+<text x="497.0" y="231.0" text-anchor="middle" font-size="10" fill="#1f2328">0.18</text>
+<rect x="530.7" y="232.7" width="63.3" height="43.3" fill="#2f6fdb"/>
+<text x="562.3" y="228.7" text-anchor="middle" font-size="10" fill="#1f2328">0.19</text>
+<text x="530.7" y="294" text-anchor="middle" fill="#1f2328">200 utilisateurs</text>
+<rect x="64" y="318" width="12" height="12" fill="#8a94a6"/>
+<text x="80" y="328" fill="#1f2328">avant scale-out (3 backends)</text>
+<rect x="296" y="318" width="12" height="12" fill="#2f6fdb"/>
+<text x="312" y="328" fill="#1f2328">après scale-out (4 backends)</text>
+</svg>
