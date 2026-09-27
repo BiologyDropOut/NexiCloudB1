@@ -1,6 +1,6 @@
 ---
 shop_web_root: /var/www/boutique
-shop_web_url: http://boutique.nexicloud.sio
+shop_web_url: https://boutique.nexicloud.sio
 shop_web_title: Boutique NexiCloud
 shop_web_locale: fr_FR
 shop_web_admin_user: shopadmin

@@ -66,3 +66,22 @@
   when: shop_web_permalinks.stdout != '/%postname%/'
   run_once: true
   changed_when: true
+
+# Absolute URLs saved in the content before HTTPS (task 10.1): avoids mixed
+# content. guid must never change (feeds, WordPress documentation).
+- name: Content URLs still in http://
+  ansible.builtin.command: >-
+    wp search-replace '{{ shop_web_url | regex_replace('^https://', 'http://') }}' '{{ shop_web_url }}'
+    --skip-columns=guid --dry-run --format=count --path={{ shop_web_root }} --allow-root
+  register: shop_web_http_urls
+  changed_when: false
+  run_once: true
+  when: shop_web_url is match('https://')
+
+- name: Rewrite them in https://
+  ansible.builtin.command: >-
+    wp search-replace '{{ shop_web_url | regex_replace('^https://', 'http://') }}' '{{ shop_web_url }}'
+    --skip-columns=guid --path={{ shop_web_root }} --allow-root
+  run_once: true
+  changed_when: true
+  when: shop_web_url is match('https://') and (shop_web_http_urls.stdout | int) > 0

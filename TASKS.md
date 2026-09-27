@@ -173,10 +173,11 @@
 
 ## Phase 10 : Sécurité (tag `phase-10-security`)
 
-- [ ] **10.1 HTTPS**
+- [x] **10.1 HTTPS**
   - Autorité de certification interne (`step-ca` ou `mkcert`), car `.sio` est un TLD fictif et Let's Encrypt n'est donc pas possible.
   - Terminaison TLS sur HAProxy, redirection HTTP → HTTPS, en-têtes HSTS et de sécurité.
   - **Acceptation** : `curl --cacert ca.pem https://www.nexicloud.sio` renvoie 200, et le HTTP renvoie une 301.
+  - Écart validé (2026-09-27) : CA interne créée avec OpenSSL et certificats émis par Ansible (`community.crypto`), plutôt que `step-ca` ou `mkcert` (voir `docs/runbooks/https.md`).
 
 - [ ] **10.2 Anti-DDoS**
   - Rate-limiting HAProxy (stick-tables), `fail2ban` avec une jail sur les logs HAProxy/Nginx.

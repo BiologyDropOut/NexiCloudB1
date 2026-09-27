@@ -2,7 +2,7 @@
 
 | Élément | Valeur |
 |---|---|
-| Grafana | `http://monitor.nexicloud.sio/` via HAProxy, réservé au réseau maison et au réseau interne (403 sinon). Compte `admin`, mot de passe `vault_grafana_admin_password` |
+| Grafana | `https://monitor.nexicloud.sio/` via HAProxy, réservé au réseau maison et au réseau interne (403 sinon). Compte `admin`, mot de passe `vault_grafana_admin_password` |
 | Tableau de bord | **NexiCloud Overview** (dossier NexiCloud), provisionné depuis `ansible/roles/grafana/files/dashboards/nexicloud-overview.json`. Il n'est pas modifiable dans l'interface : on modifie le JSON puis on relance le rôle |
 | Prometheus | `http://10.10.10.141:9090` (interne), rétention 7 jours, cibles générées depuis l'inventaire Ansible |
 | Alertmanager | `http://10.10.10.141:9093` (interne). Pas de serveur mail : alertes visibles dans Alertmanager et Grafana. Un récepteur (webhook, ntfy…) s'ajoute dans `roles/monitoring/templates/alertmanager.yml.j2` |

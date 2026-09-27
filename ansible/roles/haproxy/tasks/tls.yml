@@ -1,0 +1,77 @@
+---
+- name: Python cryptography (key and CSR generated on the load-balancer)
+  ansible.builtin.apt:
+    name: python3-cryptography
+    state: present
+
+- name: Certificate directory
+  ansible.builtin.file:
+    path: "{{ haproxy_tls_dir }}"
+    state: directory
+    owner: root
+    group: haproxy
+    mode: "0750"
+
+# HAProxy loads <cert>.key next to the certificate (ssl-load-extra-files).
+- name: Private key
+  community.crypto.openssl_privatekey:
+    path: "{{ haproxy_tls_cert }}.key"
+    type: ECC
+    curve: secp256r1
+    owner: root
+    group: haproxy
+    mode: "0640"
+  notify: Reload haproxy
+
+- name: Certificate signing request
+  community.crypto.openssl_csr_pipe:
+    privatekey_path: "{{ haproxy_tls_cert }}.key"
+    common_name: "{{ haproxy_tls_names[0] }}"
+    subject_alt_name: >-
+      {{ (haproxy_tls_names | map('regex_replace', '^', 'DNS:') | list)
+         + (haproxy_tls_ips | map('regex_replace', '^', 'IP:') | list) }}
+    key_usage: [digitalSignature]
+    key_usage_critical: true
+    extended_key_usage: [serverAuth]
+  register: haproxy_tls_csr
+  # In memory only: the certificate below is re-issued only if the CSR differs.
+  changed_when: false
+
+- name: Current certificate
+  ansible.builtin.slurp:
+    src: "{{ haproxy_tls_cert }}"
+  register: haproxy_tls_current
+  failed_when: false
+
+- name: Does the current certificate expire soon?
+  community.crypto.x509_certificate_info:
+    content: "{{ haproxy_tls_current.content | b64decode }}"
+    valid_at:
+      renew: "+{{ haproxy_tls_renew_days }}d"
+  register: haproxy_tls_info
+  when: haproxy_tls_current.content is defined
+
+# Signed on the controller: the CA key is only decrypted there, in memory.
+- name: Certificate signed by the internal CA
+  community.crypto.x509_certificate_pipe:
+    content: "{{ (haproxy_tls_current.content | b64decode) if haproxy_tls_current.content is defined else omit }}"
+    csr_content: "{{ haproxy_tls_csr.csr }}"
+    provider: ownca
+    ownca_content: "{{ pki_ca_cert }}"
+    ownca_privatekey_content: "{{ vault_pki_ca_key }}"
+    ownca_not_after: "+{{ haproxy_tls_days }}d"
+    ownca_digest: sha256
+    force: "{{ haproxy_tls_info.valid_at.renew is defined and not haproxy_tls_info.valid_at.renew }}"
+  delegate_to: localhost
+  become: false
+  register: haproxy_tls_signed
+  no_log: true
+
+- name: Install the certificate
+  ansible.builtin.copy:
+    content: "{{ haproxy_tls_signed.certificate }}"
+    dest: "{{ haproxy_tls_cert }}"
+    owner: root
+    group: haproxy
+    mode: "0644"
+  notify: Reload haproxy

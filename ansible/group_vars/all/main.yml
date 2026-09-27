@@ -18,3 +18,7 @@ pve_api_url: https://192.168.1.222:8006/api2/json
 pve_node: pve
 pve_pool: nexicloud
 pve_token_id: agent@pve!nexicloud
+
+# Internal CA (task 10.1, infra/proxmox/create_ca.sh): certificate trusted by
+# every CT, key in the vault (vault_pki_ca_key), used only on the controller.
+pki_ca_cert: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../pki/nexicloud-ca.pem') }}"

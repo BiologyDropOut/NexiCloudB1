@@ -2,7 +2,7 @@
 
 | Élément | Valeur |
 |---|---|
-| Web | `http://git.nexicloud.sio/`, via HAProxy (VIP, en-tête `Host`), depuis le PoC et depuis la maison |
+| Web | `https://git.nexicloud.sio/`, via HAProxy (VIP, en-tête `Host`), depuis le PoC et depuis la maison |
 | SSH Git | `ssh://git@git.nexicloud.sio:31913/<org>/<repo>.git` : host `:31913` → VIP `:31913` (HAProxy en mode TCP) → serveur SSH intégré de Gitea (`git-01:2222`). URL identique partout |
 | Admin | `giteaadmin`, mot de passe `vault_gitea_admin_password` |
 | Données | `/var/lib/gitea` (SQLite + dépôts) : à sauvegarder (phase 9) |

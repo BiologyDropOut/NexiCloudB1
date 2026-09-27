@@ -2,7 +2,7 @@
 staging_boutique_dir: /opt/boutique
 staging_boutique_src: "{{ playbook_dir }}/../../docker/boutique/"
 staging_boutique_base_image: nexicloud/boutique-base:7.1.2
-staging_boutique_url: http://staging.nexicloud.sio
+staging_boutique_url: https://staging.nexicloud.sio
 staging_boutique_db_password: "{{ vault_staging_db_password }}"
 staging_boutique_db_root_password: "{{ vault_staging_db_root_password }}"
 staging_boutique_admin_user: stagingadmin

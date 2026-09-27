@@ -10,11 +10,11 @@ monitoring_haproxy_port: 8405
 monitoring_mysqld_port: 9104
 # HTTP probes (blackbox): services through the VIP, and each Corporate backend.
 monitoring_http_probes:
-  - http://www.nexicloud.sio/
-  - http://boutique.nexicloud.sio/
-  - http://git.nexicloud.sio/api/healthz
-  - http://staging.nexicloud.sio/
-  - http://monitor.nexicloud.sio/api/health
+  - https://www.nexicloud.sio/
+  - https://boutique.nexicloud.sio/
+  - https://git.nexicloud.sio/api/healthz
+  - https://staging.nexicloud.sio/
+  - https://monitor.nexicloud.sio/api/health
 monitoring_backend_probe_path: /health
 # CLAUDE.md: stop when the node's free RAM drops under 15 %.
 monitoring_host_memory_min_ratio: 0.15

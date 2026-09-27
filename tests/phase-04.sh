@@ -9,6 +9,8 @@ source "$(dirname "$0")/lib.sh"
 
 VIP=10.10.10.110
 CLIENT=100   # requests are sent from test-01, inside the network
+# HTTPS since task 10.1: test-01 resolves www to the VIP and trusts the internal CA.
+SITE=https://www.nexicloud.sio/
 declare -A CTID=([corp-web-01]=111 [corp-web-02]=112 [corp-web-03]=113 [corp-web-04]=114 [corp-lb-01]=115 [corp-lb-02]=116)
 
 stats_pw=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass \
@@ -24,11 +26,11 @@ trap restore EXIT
 
 # backends N: X-Backend values of N requests on the VIP, one per line.
 backends() {
-  pct exec "$CLIENT" -- bash -c "for i in \$(seq 1 $1); do curl -s -o /dev/null -D - --max-time 5 http://$VIP/ | awk 'tolower(\$1)==\"x-backend:\" {print \$2}' | tr -d '\r'; done"
+  pct exec "$CLIENT" -- bash -c "for i in \$(seq 1 $1); do curl -s -o /dev/null -D - --max-time 5 $SITE | awk 'tolower(\$1)==\"x-backend:\" {print \$2}' | tr -d '\r'; done"
 }
 # codes N INTERVAL: HTTP codes of N requests spaced by INTERVAL seconds.
 codes() {
-  pct exec "$CLIENT" -- bash -c "for i in \$(seq 1 $1); do curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://$VIP/; sleep $2; done"
+  pct exec "$CLIENT" -- bash -c "for i in \$(seq 1 $1); do curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 $SITE; sleep $2; done"
 }
 vip_holder() {
   for lb in corp-lb-01 corp-lb-02; do
@@ -40,7 +42,7 @@ wait_backend_up() {  # both LBs report $1 UP (CSV stats: col 2 = server, col 18 
   for _ in $(seq 1 30); do
     local up=0 lb
     for lb in 115 116; do
-      curl -s --max-time 3 -u "admin:$stats_pw" "http://10.10.10.$lb:8404/;csv" \
+      curl -s --max-time 3 -u "admin:$stats_pw" "https://10.10.10.$lb:8404/;csv" \
         | awk -F, -v s="$1" '$1 == "be_corp_web" && $2 == s && $18 == "UP" {found=1} END {exit !found}' && up=$((up + 1))
     done
     (( up == 2 )) && return 0
@@ -67,9 +69,9 @@ distinct=$(backends 30 | grep -v corp-web-04 | sort | uniq -c)
 if [[ $(wc -l <<< "$distinct") -eq 3 ]]; then pass "requests on the VIP reach the 3 initial backends: $(tr -s ' \n' ' ' <<< "$distinct")"; else fail "requests on the VIP: $(tr -s ' \n' ' ' <<< "$distinct")"; fi
 
 # Stats page (through the host port forward, password from the vault).
-assert_http "stats page refuses anonymous access" "http://192.168.1.222:12256/" 401
-assert_http "stats page with credentials (host port 12256)" "http://192.168.1.222:12256/" 200 -u "admin:$stats_pw"
-assert_http "Corporate site through the host port 80" "http://192.168.1.222/" 200
+assert_http "stats page refuses anonymous access" "https://192.168.1.222:12256/" 401
+assert_http "stats page with credentials (host port 12256, HTTPS)" "https://192.168.1.222:12256/" 200 -u "admin:$stats_pw"
+assert_http "Corporate site through the host port 443" "https://192.168.1.222/" 200
 
 # Backend failure: every request must still get a 200.
 pct stop 112
@@ -109,7 +111,7 @@ assert_cmd "corp-web-04 is in the pool nexicloud (created through the API token)
 # of each request) while HAProxy is reloaded 3 times on each load-balancer:
 # the reload is what registers a new backend.
 pct exec "$CLIENT" -- bash -c 'rm -f /root/load.log /root/stop-load
-  nohup bash -c "while [ ! -f /root/stop-load ]; do curl -s -o /dev/null --max-time 5 -w \"%{http_code} %header{x-backend}\n\" http://'"$VIP"'/ >> /root/load.log; sleep 0.05; done" >/dev/null 2>&1 &'
+  nohup bash -c "while [ ! -f /root/stop-load ]; do curl -s -o /dev/null --max-time 5 -w \"%{http_code} %header{x-backend}\n\" '"$SITE"' >> /root/load.log; sleep 0.05; done" >/dev/null 2>&1 &'
 sleep 2
 for _ in 1 2 3; do
   for lb in 115 116; do pct exec "$lb" -- systemctl reload haproxy; sleep 1; done

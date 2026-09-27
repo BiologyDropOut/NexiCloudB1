@@ -16,7 +16,7 @@
 | Rôles Ansible | `mariadb`, `shop_web`, `haproxy` ; playbook `playbooks/shop.yml` (importé par `site.yml`) |
 | Versions | Épinglées dans `roles/shop_web/defaults/main.yml`, téléchargements vérifiés (SHA-1, SHA-256, SHA-512). `DISALLOW_FILE_MODS` : **aucune mise à jour ni installation de plugin depuis l'admin WordPress**, tout passe par Ansible pour que les deux frontaux restent identiques |
 | Secrets (vault) | `vault_wp_db_password`, `vault_mariadb_repl_password`, `vault_wp_admin_password` (compte `shopadmin`), `vault_wp_salts` (identiques sur les deux frontaux) |
-| Admin WordPress | `http://boutique.nexicloud.sio/wp-admin/` |
+| Admin WordPress | `https://boutique.nexicloud.sio/wp-admin/` |
 | Tests | `tests/phase-05.sh` (arrête puis redémarre `shop-web-02`) |
 
 ## Points d'attention

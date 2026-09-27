@@ -6,7 +6,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "30s",
   "time": {
     "from": "now-1h",
@@ -525,7 +525,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "probe_duration_seconds{instance=~\"http://[a-z].*\"}",
+          "expr": "probe_duration_seconds{instance=~\"https://[a-z].*\"}",
           "legendFormat": "{{instance}}",
           "datasource": {
             "type": "prometheus",
@@ -568,7 +568,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "http://www.nexicloud.sio/"
+              "options": "https://www.nexicloud.sio/"
             },
             "properties": [
               {
@@ -583,7 +583,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "http://boutique.nexicloud.sio/"
+              "options": "https://boutique.nexicloud.sio/"
             },
             "properties": [
               {
@@ -598,7 +598,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "http://git.nexicloud.sio/api/healthz"
+              "options": "https://git.nexicloud.sio/api/healthz"
             },
             "properties": [
               {
@@ -613,7 +613,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "http://staging.nexicloud.sio/"
+              "options": "https://staging.nexicloud.sio/"
             },
             "properties": [
               {
@@ -628,7 +628,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "http://monitor.nexicloud.sio/api/health"
+              "options": "https://monitor.nexicloud.sio/api/health"
             },
             "properties": [
               {

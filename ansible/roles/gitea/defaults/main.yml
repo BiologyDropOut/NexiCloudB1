@@ -4,7 +4,7 @@ gitea_sha256: 4da93c2c10b6980c359bcb86d5573ebfd7770e2e151756534edee24c8c12d971
 gitea_user: git
 gitea_home: /var/lib/gitea
 gitea_domain: git.nexicloud.sio
-gitea_root_url: "http://{{ gitea_domain }}/"
+gitea_root_url: "https://{{ gitea_domain }}/"
 gitea_http_port: 3000
 # Built-in SSH server in the CT; clients reach it through HAProxy on the VIP
 # and the host, both on the same public port (identical clone URLs everywhere).

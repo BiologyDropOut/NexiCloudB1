@@ -29,7 +29,7 @@ jobs:
         run: &checkout |
           rm -rf "$SRC"
           git clone -q --branch "$GITHUB_REF_NAME" \
-            "http://oauth2:${{ gitea.token }}@git.nexicloud.sio/$GITHUB_REPOSITORY.git" "$SRC"
+            "https://oauth2:${{ gitea.token }}@git.nexicloud.sio/$GITHUB_REPOSITORY.git" "$SRC"
           git -C "$SRC" checkout -q "$GITHUB_SHA"
       - name: PHP syntax
         run: find "$SRC" -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -63,7 +63,7 @@ jobs:
           if ! grep -q "boutique-app:$GITHUB_SHA" <<< "$deployed"; then
             echo "::error::staging runs '$deployed', expected commit $GITHUB_SHA"; exit 1
           fi
-          page=$(curl -fsS --max-time 20 http://staging.nexicloud.sio/) || { echo "::error::staging does not answer"; exit 1; }
+          page=$(curl -fsS --max-time 20 https://staging.nexicloud.sio/) || { echo "::error::staging does not answer"; exit 1; }
           if ! grep -q 'nexicloud-demo-banner' <<< "$page"; then
             echo "::error::demo banner missing on staging"; exit 1
           fi

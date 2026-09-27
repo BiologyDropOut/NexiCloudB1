@@ -8,6 +8,10 @@ global
     # expose-fd listeners: the listening sockets are handed over to the new
     # process on reload, so no connection is refused (seamless reload).
     stats socket /run/haproxy/admin.sock mode 660 level admin expose-fd listeners
+    # TLS (task 10.1): TLS 1.2 minimum, AEAD ciphers only (ECDSA key).
+    ssl-default-bind-options ssl-min-ver TLSv1.2 no-tls-tickets
+    ssl-default-bind-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305
+    ssl-default-bind-ciphersuites TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
 
 defaults
     mode http
@@ -25,6 +29,17 @@ defaults
 
 frontend fe_http
     bind :80
+    bind :443 ssl crt {{ haproxy_tls_cert }} alpn h2,http/1.1
+    # Everything is served over HTTPS: plain HTTP only gets a permanent redirect.
+    http-request redirect scheme https code 301 unless { ssl_fc }
+    # The applications (WordPress, Gitea, Grafana) build their URLs from it.
+    http-request set-header X-Forwarded-Proto https
+    http-response set-header Strict-Transport-Security "max-age={{ haproxy_hsts_max_age }}; includeSubDomains"
+    http-response set-header X-Content-Type-Options nosniff
+    http-response set-header X-Frame-Options SAMEORIGIN
+    http-response set-header Referrer-Policy strict-origin-when-cross-origin
+    http-response del-header X-Powered-By
+    http-response del-header Server
 {% if haproxy_shop_backends %}
     acl host_shop hdr(host),field(1,:) -i {{ haproxy_shop_host }}
     use_backend be_shop_web if host_shop
@@ -102,8 +117,9 @@ frontend prometheus
     http-request use-service prometheus-exporter if { path /metrics }
     no log
 
+# Basic authentication: only over TLS.
 listen stats
-    bind :{{ haproxy_stats_port }}
+    bind :{{ haproxy_stats_port }} ssl crt {{ haproxy_tls_cert }}
     stats enable
     stats uri /
     stats refresh 5s

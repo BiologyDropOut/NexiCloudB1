@@ -4,7 +4,7 @@ ci_runner_sha256: 16dc5c89ad5ac5496369642f01ed29c9bb130a2512e16a8cc3b400d9d0bfea
 ci_runner_url: "https://gitea.com/gitea/runner/releases/download/v{{ ci_runner_version }}/gitea-runner-{{ ci_runner_version }}-linux-amd64"
 ci_runner_user: runner
 ci_runner_home: /var/lib/gitea-runner
-ci_runner_instance: http://git.nexicloud.sio
+ci_runner_instance: https://git.nexicloud.sio
 ci_runner_name: "{{ inventory_hostname }}"
 # Host mode: jobs run directly on ci-01 (no Docker needed on the runner).
 ci_runner_labels: ["nexicloud:host"]

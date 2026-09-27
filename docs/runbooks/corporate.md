@@ -17,7 +17,7 @@ Internet / LAN ──► 192.168.1.222:80 (DNAT) ──► VIP 10.10.10.110 (VRR
 | Backends HAProxy | Générés à partir du groupe d'inventaire `corp_web` |
 | VRRP | VRRPv3 en unicast, `advert_int 0.5`, `virtual_router_id 51`. La VIP ne reste que sur un nœud dont HAProxy tourne (`chk_haproxy`) |
 | Bascule mesurée | ≈ 2,4 s (critère : < 5 s) |
-| Page de stats | `http://192.168.1.222:12256/`, utilisateur `admin`, mot de passe `vault_haproxy_stats_password` (`ansible-vault view ansible/group_vars/all/vault.yml`) |
+| Page de stats | `https://192.168.1.222:12256/`, utilisateur `admin`, mot de passe `vault_haproxy_stats_password` (`ansible-vault view ansible/group_vars/all/vault.yml`) |
 | Tests | `tests/phase-04.sh` (arrête puis redémarre `corp-web-02` et `corp-lb-01`) |
 
 ## Bascule du load-balancer

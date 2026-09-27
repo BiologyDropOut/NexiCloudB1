@@ -96,6 +96,15 @@
       changed_when: true
       no_log: true
 
+# The registration file keeps the instance URL given at registration time
+# (http:// before task 10.1): plain HTTP now only gets a 301.
+- name: Instance address in the registration file
+  ansible.builtin.lineinfile:
+    path: "{{ ci_runner_home }}/.runner"
+    regexp: '^\s*"address": '
+    line: '  "address": "{{ ci_runner_instance }}",'
+  notify: Restart gitea-runner
+
 - name: Systemd unit
   ansible.builtin.template:
     src: gitea-runner.service.j2

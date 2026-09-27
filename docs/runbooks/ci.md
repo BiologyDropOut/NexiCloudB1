@@ -19,7 +19,7 @@ dev ──push develop──► Gitea (git-01) ──job──► runner ci-01 (
 | Image de base | `nexicloud/boutique-base:7.1.2` (PHP 8.4, WordPress, WooCommerce : mêmes versions que la production), construite sur `staging-01` |
 | Image applicative | `nexicloud/boutique-app:<sha>` = base + `plugins/` du dépôt, construite par la CI |
 | Runner | `gitea-runner` 3.5.0 sur `ci-01`, label `nexicloud` (mode host : pas de Docker sur `ci-01`) |
-| Accès au staging | `http://staging.nexicloud.sio/`, réservé au réseau maison et au réseau interne (403 sinon) |
+| Accès au staging | `https://staging.nexicloud.sio/`, réservé au réseau maison et au réseau interne (403 sinon) |
 | Tests | `tests/phase-07.sh` (commit de test sur `develop`, attente de la bannière sur le staging) |
 
 ## Sécurité : passerelles à commande forcée

@@ -4,6 +4,9 @@
     name: haproxy
     state: present
 
+- name: TLS certificate
+  ansible.builtin.import_tasks: tls.yml
+
 - name: Configure HAProxy
   ansible.builtin.template:
     src: haproxy.cfg.j2

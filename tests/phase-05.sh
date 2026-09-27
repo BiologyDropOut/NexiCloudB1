@@ -7,7 +7,6 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
 MASTER=121 SLAVE=122 WEB1=123 WEB2=124 CLIENT=100
-VIP=10.10.10.110
 SHOP_HOST=boutique.nexicloud.sio
 WP=(/usr/local/bin/wp --path=/var/www/boutique --allow-root)
 db_pw=$(cd "$REPO_ROOT/ansible" && ansible-vault view group_vars/all/vault.yml </dev/null 2>/dev/null | awk -F'"' '/vault_wp_db_password/ {print $2}')
@@ -16,9 +15,9 @@ db_pw=$(cd "$REPO_ROOT/ansible" && ansible-vault view group_vars/all/vault.yml <
 restore() { pct status "$WEB2" | grep -q running || pct start "$WEB2" >/dev/null 2>&1 || true; }
 trap restore EXIT
 
-shop() {  # shop PATH [curl args...]: request through the VIP with the shop Host
+shop() {  # shop PATH [curl args...]: HTTPS request through the VIP (internal DNS)
   local path=$1; shift
-  pct exec "$CLIENT" -- curl -s --max-time 10 -H "Host: $SHOP_HOST" "$@" "http://$VIP$path"
+  pct exec "$CLIENT" -- curl -s --max-time 10 "$@" "https://$SHOP_HOST$path"
 }
 
 section "5.1 Base de données maître/esclave"
@@ -55,7 +54,7 @@ for ct in "$WEB1" "$WEB2"; do
 done
 code=$(shop / -o /dev/null -w '%{http_code}')
 if [[ "$code" == 200 ]]; then pass "boutique answers 200 through the VIP"; else fail "boutique through the VIP: $code"; fi
-assert_http "boutique answers 200 through the host port 80" "http://192.168.1.222/" 200 -H "Host: $SHOP_HOST"
+assert_http "boutique answers 200 through the host port 443" "https://$SHOP_HOST/" 200 --resolve "$SHOP_HOST:443:192.168.1.222"
 products=$(pct exec "$WEB1" -- "${WP[@]}" post list --post_type=product --post_status=publish --format=count)
 if (( products > 0 )); then pass "$products demo products published"; else fail "no product published"; fi
 # Slug and title of the same product (two list queries may not return the

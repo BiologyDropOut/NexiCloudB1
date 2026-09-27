@@ -16,7 +16,9 @@ restore() { pct status "$WEB" | grep -q running || pct start "$WEB" >/dev/null 2
 trap restore EXIT
 
 promq() { curl -s --max-time 10 --data-urlencode "query=$1" "$PROM/query"; }
-grafana() { curl -s --max-time 10 -u "admin:$grafana_pw" -H 'Host: monitor.nexicloud.sio' "$@"; }
+# HTTPS through HAProxy on the VIP (the host trusts the internal CA, task 10.1).
+TO_VIP=(--resolve "monitor.nexicloud.sio:443:$VIP")
+grafana() { curl -s --max-time 10 -u "admin:$grafana_pw" "${TO_VIP[@]}" "$@"; }
 
 section "8.1 Stack de supervision"
 for svc in prometheus prometheus-alertmanager prometheus-blackbox-exporter grafana-server; do
@@ -43,15 +45,15 @@ assert_cmd "rule NodeMemoryLow loaded" bash -c "curl -s '$PROM/rules' | jq -e '.
 assert_cmd "host exporter only on the internal bridge (10.10.10.1:9100)" bash -c "[[ \$(ss -tlnH '( sport = :9100 )' | awk '{print \$4}') == 10.10.10.1:9100 ]]"
 
 # Grafana: restricted access, provisioned dashboard identical to the repo.
-code=$(pct exec 100 -- curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://monitor.nexicloud.sio/api/health)
-if [[ "$code" == 200 ]]; then pass "Grafana on http://monitor.nexicloud.sio (from test-01)"; else fail "Grafana from test-01: $code"; fi
+code=$(pct exec 100 -- curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://monitor.nexicloud.sio/api/health)
+if [[ "$code" == 200 ]]; then pass "Grafana on https://monitor.nexicloud.sio (from test-01)"; else fail "Grafana from test-01: $code"; fi
 ts_ip=$(ip -4 -br addr show tailscale0 2>/dev/null | awk '{print $3}' | cut -d/ -f1 || true)
 if [[ -n "$ts_ip" ]]; then
-  code=$(curl -s -o /dev/null -w '%{http_code}' --interface "$ts_ip" -H 'Host: monitor.nexicloud.sio' "http://$VIP/login")
+  code=$(curl -s -o /dev/null -w '%{http_code}' --interface "$ts_ip" "${TO_VIP[@]}" https://monitor.nexicloud.sio/login)
   if [[ "$code" == 403 ]]; then pass "Grafana refused from other networks (Tailscale: 403)"; else fail "Grafana from Tailscale: $code"; fi
 fi
-assert_cmd "14633 not exposed (Grafana goes through port 80)" bash -c "! nft list chain ip portfw portfw | grep -q 'dport 14633 '"
-live=$(grafana "http://$VIP/api/dashboards/uid/nexicloud-overview")
+assert_cmd "14633 not exposed (Grafana goes through ports 80/443)" bash -c "! nft list chain ip portfw portfw | grep -q 'dport 14633 '"
+live=$(grafana https://monitor.nexicloud.sio/api/dashboards/uid/nexicloud-overview)
 if [[ $(jq -r '.meta.provisioned' <<< "$live") == true && \
       $(jq -r '.dashboard.panels | length' <<< "$live") == $(jq -r '.panels | length' "$DASH") && \
       $(jq -r '.dashboard.version' <<< "$live") == $(jq -r '.version' "$DASH") ]]; then

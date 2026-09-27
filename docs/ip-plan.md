@@ -64,11 +64,11 @@ Toutes les redirections passent par `infra/proxmox/nat/nft-portfw.sh`, qui crée
 
 | Port hôte | Destination | Service | Mise en place |
 |---|---|---|---|
-| 80/tcp | 10.10.10.110:80 | Corporate et boutique en HTTP (redirection 301 vers HTTPS en phase 10) | 4.2 ⚠️ validé |
-| 443/tcp | 10.10.10.110:443 | Corporate et boutique en HTTPS | 10.1 ⚠️ |
+| 80/tcp | 10.10.10.110:80 | Redirection 301 vers HTTPS (depuis la phase 10) | 4.2 ⚠️ validé |
+| 443/tcp | 10.10.10.110:443 | HTTPS de tous les sites (terminaison TLS sur HAProxy) | 10.1 ⚠️ validé (2026-09-27) |
 | 53/udp et 53/tcp | 10.10.10.101:53 | DNS pour le réseau maison `192.168.1.0/24` (vue « maison » d'Unbound, écart validé au critère 2.1, voir `docs/runbooks/dns.md`) | 2.1 bis ⚠️ validé |
 | 24132/tcp | 10.10.10.100:22 | SSH vers le CT de test (preuve de redirection, test 1.4) | 1.4 ⚠️ validé |
-| 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP), protégée par mot de passe | 4.2 ⚠️ validé |
+| 12256/tcp | 10.10.10.110:8404 | Page de stats HAProxy (suit la VIP), en HTTPS et protégée par mot de passe | 4.2 ⚠️ validé |
 | 31913/tcp | 10.10.10.110:31913 → `git-01:2222` | Gitea, clone et push en SSH (HAProxy TCP, puis serveur SSH intégré de Gitea). URL identique partout : `ssh://git@git.nexicloud.sio:31913/…` | 6.1 ⚠️ validé |
 | ~~12123/tcp~~ | — | **Non ouvert** : l'interface web de Gitea passe par le port 80 (HAProxy, `Host: git.nexicloud.sio`) | 6.1 |
 | ~~32473/tcp~~ | — | **Non ouvert** : le staging passe par le port 80 (HAProxy, `Host: staging.nexicloud.sio`), réservé au réseau maison et au réseau interne (décision validée) | 7.1 |

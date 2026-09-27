@@ -11,6 +11,9 @@
 - name: DNS resolver
   ansible.builtin.import_tasks: resolver.yml
 
+- name: Internal CA
+  ansible.builtin.import_tasks: ca.yml
+
 - name: SSH hardening
   ansible.builtin.import_tasks: ssh.yml
 

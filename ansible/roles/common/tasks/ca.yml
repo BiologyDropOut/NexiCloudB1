@@ -1,0 +1,12 @@
+---
+# Every CT trusts the internal CA: curl, git, PHP and the CI jobs reach the
+# services over HTTPS without --insecure.
+- name: Internal CA certificate
+  ansible.builtin.copy:
+    content: "{{ pki_ca_cert }}\n"
+    dest: /usr/local/share/ca-certificates/nexicloud-ca.crt
+    mode: "0644"
+  notify: Update CA certificates
+
+- name: Apply the trust store before the services use it
+  ansible.builtin.meta: flush_handlers

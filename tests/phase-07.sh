@@ -9,11 +9,13 @@ source "$(dirname "$0")/lib.sh"
 
 STAGING=133 CI=132 CLIENT=100
 VIP=10.10.10.110
-REPO_API="http://$VIP/api/v1/repos/nexicloud/shop-theme-plugins"
+REPO_API="https://git.nexicloud.sio/api/v1/repos/nexicloud/shop-theme-plugins"
+# HTTPS through HAProxy on the VIP (the host trusts the internal CA, task 10.1).
+TO_VIP=(--resolve "git.nexicloud.sio:443:$VIP" --resolve "staging.nexicloud.sio:443:$VIP" --resolve "boutique.nexicloud.sio:443:$VIP")
 PLUGIN=plugins/nexicloud-demo/nexicloud-demo.php
 admin_pw=$(cd "$REPO_ROOT/ansible" && ansible-vault view group_vars/all/vault.yml </dev/null 2>/dev/null | awk -F'"' '/vault_gitea_admin_password/ {print $2}')
-gapi() { curl -s --max-time 20 -u "giteaadmin:$admin_pw" -H 'Host: git.nexicloud.sio' -H 'Content-Type: application/json' "$@"; }
-staging_page() { curl -s --max-time 10 -H 'Host: staging.nexicloud.sio' "$@" "http://$VIP/"; }
+gapi() { curl -s --max-time 20 -u "giteaadmin:$admin_pw" "${TO_VIP[@]}" -H 'Content-Type: application/json' "$@"; }
+staging_page() { curl -s --max-time 10 "${TO_VIP[@]}" "$@" https://staging.nexicloud.sio/; }
 
 section "7.1 Hôte Docker de staging"
 assert_cmd "CT $STAGING (staging-01) has nesting=1,keyctl=1" bash -c "pct config $STAGING | grep -qx 'features: nesting=1,keyctl=1'"
@@ -21,7 +23,7 @@ assert_cmd "Docker active on staging-01" pct exec "$STAGING" -- systemctl is-act
 states=$(pct exec "$STAGING" -- /opt/boutique/compose.sh ps --format '{{.Service}}={{.Health}}{{.State}}' | sort | tr '\n' ' ')
 if [[ "$states" == "db=healthyrunning nginx=running php=healthyrunning " ]]; then pass "compose stack up: $states"; else fail "compose stack: $states"; fi
 assert_cmd "base Dockerfile passes hadolint" bash -c "cd '$REPO_ROOT' && hadolint docker/boutique/php/Dockerfile"
-code=$(pct exec "$CLIENT" -- curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://staging.nexicloud.sio/)
+code=$(pct exec "$CLIENT" -- curl -s -o /dev/null -w '%{http_code}' --max-time 10 https://staging.nexicloud.sio/)
 if [[ "$code" == 200 ]]; then pass "staging.nexicloud.sio answers 200 (from test-01, internal DNS)"; else fail "staging from test-01: $code"; fi
 code=$(staging_page -o /dev/null -w '%{http_code}' --interface 192.168.1.222)
 if [[ "$code" == 200 ]]; then pass "staging allowed from the home LAN (192.168.1.x)"; else fail "staging from the home LAN: $code"; fi
@@ -75,7 +77,7 @@ for job in lint build deploy-staging smoke-test; do
 done
 if grep -qw "deploy-prod=skipped" <<< "$jobs"; then pass "deploy-prod not run on a develop push (manual, main only)"; else fail "deploy-prod on develop: $jobs"; fi
 # Production is untouched by a develop commit.
-prod_page=$(curl -s --max-time 10 -H 'Host: boutique.nexicloud.sio' "http://$VIP/" || true)
+prod_page=$(curl -s --max-time 10 "${TO_VIP[@]}" https://boutique.nexicloud.sio/ || true)
 if grep -qF "$marker" <<< "$prod_page"; then
   fail "develop change leaked to production"
 else
