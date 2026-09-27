@@ -34,3 +34,6 @@
 
 - name: Test client
   ansible.builtin.import_playbook: test_client.yml
+
+- name: Firewall of the sensitive CTs
+  ansible.builtin.import_playbook: firewall.yml

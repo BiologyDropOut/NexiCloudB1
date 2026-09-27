@@ -31,6 +31,17 @@
     mode: "0644"
   notify: Restart prometheus
 
+# Single instance: the cluster port (9094, gossip without authentication) is
+# closed (audit, task 10.4).
+- name: Alertmanager without cluster listener
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-alertmanager
+    content: |
+      # Managed by Ansible (role monitoring)
+      ARGS="--cluster.listen-address="
+    mode: "0644"
+  notify: Restart alertmanager
+
 - name: Alertmanager configuration
   ansible.builtin.template:
     src: alertmanager.yml.j2

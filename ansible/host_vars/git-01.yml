@@ -1,0 +1,6 @@
+---
+# Inbound flows of git-01 (role firewall, task 10.4): Gitea only through
+# HAProxy (TLS, rate limit), plus the host for the direct SSH check of the tests.
+firewall_rules:
+  - {port: 3000, from: "{{ firewall_lb_sources }}", comment: "Gitea web: through HAProxy only"}
+  - {port: 2222, from: "{{ firewall_lb_sources + ['10.10.10.1'] }}", comment: "Gitea SSH: through HAProxy, and the host (tests)"}

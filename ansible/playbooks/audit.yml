@@ -1,0 +1,35 @@
+---
+# Security audit (task 10.4): lynis on every CT and world-writable files.
+# Reports are fetched on the controller in ~/audit/<host>/ (the repo mount is
+# read-only); docs/audit-securite.md summarises them.
+- name: Security audit
+  hosts: all
+  become: true
+  tasks:
+    - name: Install lynis
+      ansible.builtin.apt:
+        name: lynis
+        state: present
+
+    - name: Run lynis (non-interactive)
+      ansible.builtin.command: lynis audit system --quick --no-colors --quiet
+      changed_when: false
+
+    - name: World-writable files, and world-writable directories without sticky bit
+      # find exits 1 on unreadable paths (lxcfs mounts of unprivileged CTs).
+      ansible.builtin.shell: |
+        {
+          find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -perm -0002 -print || true
+          find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type d -perm -0002 ! -perm -1000 -print || true
+        } 2>/dev/null > /var/log/world-writable.txt
+        sort -o /var/log/world-writable.txt /var/log/world-writable.txt
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Fetch the reports
+      ansible.builtin.fetch:
+        src: "{{ item }}"
+        dest: "~/audit/{{ inventory_hostname }}/"
+        flat: true
+      loop: [/var/log/lynis-report.dat, /var/log/world-writable.txt]

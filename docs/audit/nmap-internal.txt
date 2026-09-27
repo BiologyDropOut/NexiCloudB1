@@ -1,0 +1,196 @@
+# Nmap 7.95 scan initiated Sun Sep 27 20:07:56 2026 as: nmap -Pn -sS -p- --min-rate 3000 -T4 --open -oN /root/nmap-internal.txt 10.10.10.1,100-149
+Nmap scan report for pve.nexicloud.sio (10.10.10.1)
+Host is up (0.000010s latency).
+Not shown: 65524 closed tcp ports (reset)
+PORT      STATE SERVICE
+22/tcp    open  ssh
+53/tcp    open  domain
+80/tcp    open  http
+111/tcp   open  rpcbind
+443/tcp   open  https
+3128/tcp  open  squid-http
+8006/tcp  open  wpl-analytics
+9100/tcp  open  jetdirect
+12256/tcp open  unknown
+24132/tcp open  unknown
+31913/tcp open  unknown
+MAC Address: FE:1A:D5:9C:61:C6 (Unknown)
+
+Nmap scan report for dns-01.nexicloud.sio (10.10.10.101)
+Host is up (0.0000060s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+53/tcp   open  domain
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:8A:2C:59 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for ansible-01.nexicloud.sio (10.10.10.102)
+Host is up (0.0000070s latency).
+Not shown: 65533 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:6E:08:64 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-vip.nexicloud.sio (10.10.10.110)
+Host is up (0.0000070s latency).
+Not shown: 65528 closed tcp ports (reset)
+PORT      STATE SERVICE
+22/tcp    open  ssh
+80/tcp    open  http
+443/tcp   open  https
+8404/tcp  open  svcloud
+8405/tcp  open  svbackup
+9100/tcp  open  jetdirect
+31913/tcp open  unknown
+MAC Address: BC:24:11:C1:B4:3B (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-web-01.nexicloud.sio (10.10.10.111)
+Host is up (0.0000070s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:A9:61:A6 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-web-02.nexicloud.sio (10.10.10.112)
+Host is up (0.0000060s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:D8:C9:99 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-web-03.nexicloud.sio (10.10.10.113)
+Host is up (0.0000080s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:F9:CD:63 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-web-04.nexicloud.sio (10.10.10.114)
+Host is up (0.0000070s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:01:1B:55 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-lb-01.nexicloud.sio (10.10.10.115)
+Host is up (0.0000070s latency).
+Not shown: 65528 closed tcp ports (reset)
+PORT      STATE SERVICE
+22/tcp    open  ssh
+80/tcp    open  http
+443/tcp   open  https
+8404/tcp  open  svcloud
+8405/tcp  open  svbackup
+9100/tcp  open  jetdirect
+31913/tcp open  unknown
+MAC Address: BC:24:11:C1:B4:3B (Proxmox Server Solutions GmbH)
+
+Nmap scan report for corp-lb-02.nexicloud.sio (10.10.10.116)
+Host is up (0.0000070s latency).
+Not shown: 65528 closed tcp ports (reset)
+PORT      STATE SERVICE
+22/tcp    open  ssh
+80/tcp    open  http
+443/tcp   open  https
+8404/tcp  open  svcloud
+8405/tcp  open  svbackup
+9100/tcp  open  jetdirect
+31913/tcp open  unknown
+MAC Address: BC:24:11:77:66:6D (Proxmox Server Solutions GmbH)
+
+Nmap scan report for shop-db-master.nexicloud.sio (10.10.10.121)
+Host is up (0.0000060s latency).
+Not shown: 65531 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+3306/tcp open  mysql
+9100/tcp open  jetdirect
+9104/tcp open  jetdirect
+MAC Address: BC:24:11:63:18:67 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for shop-db-slave.nexicloud.sio (10.10.10.122)
+Host is up (0.0000070s latency).
+Not shown: 65531 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+3306/tcp open  mysql
+9100/tcp open  jetdirect
+9104/tcp open  jetdirect
+MAC Address: BC:24:11:A5:7C:36 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for shop-web-01.nexicloud.sio (10.10.10.123)
+Host is up (0.0000060s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:38:F5:7F (Proxmox Server Solutions GmbH)
+
+Nmap scan report for shop-web-02.nexicloud.sio (10.10.10.124)
+Host is up (0.0000060s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:F9:48:96 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for git-01.nexicloud.sio (10.10.10.131)
+Host is up (0.0000070s latency).
+Not shown: 65531 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+2222/tcp open  EtherNetIP-1
+3000/tcp open  ppp
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:49:DA:A8 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for ci-01.nexicloud.sio (10.10.10.132)
+Host is up (0.000010s latency).
+Not shown: 65533 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:F7:AC:69 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for staging-01.nexicloud.sio (10.10.10.133)
+Host is up (0.0000090s latency).
+Not shown: 65532 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+80/tcp   open  http
+9100/tcp open  jetdirect
+MAC Address: BC:24:11:C0:BA:DB (Proxmox Server Solutions GmbH)
+
+Nmap scan report for monitor-01.nexicloud.sio (10.10.10.141)
+Host is up (0.0000070s latency).
+Not shown: 65528 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+3000/tcp open  ppp
+9090/tcp open  zeus-admin
+9093/tcp open  copycat
+9094/tcp open  unknown
+9100/tcp open  jetdirect
+9115/tcp open  unknown
+MAC Address: BC:24:11:AB:F7:A7 (Proxmox Server Solutions GmbH)
+
+Nmap scan report for test-01.nexicloud.sio (10.10.10.100)
+Host is up (0.0000080s latency).
+Not shown: 65533 closed tcp ports (reset)
+PORT     STATE SERVICE
+22/tcp   open  ssh
+9100/tcp open  jetdirect
+
+# Nmap done at Sun Sep 27 20:08:20 2026 -- 51 IP addresses (19 hosts up) scanned in 24.53 seconds

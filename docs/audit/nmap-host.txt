@@ -1,0 +1,17 @@
+# Nmap 7.95 scan initiated Sun Sep 27 20:07:35 2026 as: nmap -Pn -sS -p- --min-rate 3000 -T4 --open -oN /root/nmap-host.txt 192.168.1.222
+Nmap scan report for 192.168.1.222
+Host is up (0.0000090s latency).
+Not shown: 65525 closed tcp ports (reset)
+PORT      STATE SERVICE
+22/tcp    open  ssh
+53/tcp    open  domain
+80/tcp    open  http
+111/tcp   open  rpcbind
+443/tcp   open  https
+3128/tcp  open  squid-http
+8006/tcp  open  wpl-analytics
+12256/tcp open  unknown
+24132/tcp open  unknown
+31913/tcp open  unknown
+
+# Nmap done at Sun Sep 27 20:07:36 2026 -- 1 IP address (1 host up) scanned in 1.42 seconds

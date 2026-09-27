@@ -1,0 +1,15 @@
+---
+# The Debian template ships Postfix (local delivery only). Audit (task 10.4,
+# lynis MAIL-8818): its banner must not disclose the software and OS.
+- name: Is Postfix installed?
+  ansible.builtin.stat:
+    path: /etc/postfix/main.cf
+  register: common_postfix
+
+- name: Postfix banner without software name
+  ansible.builtin.lineinfile:
+    path: /etc/postfix/main.cf
+    regexp: '^smtpd_banner\s*='
+    line: "smtpd_banner = $myhostname ESMTP"
+  when: common_postfix.stat.exists
+  notify: Reload postfix

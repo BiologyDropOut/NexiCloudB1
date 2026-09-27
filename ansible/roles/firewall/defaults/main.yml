@@ -1,0 +1,15 @@
+---
+# Inbound filtering of sensitive CTs (task 10.4, audit docs/audit-securite.md).
+# Dedicated nftables table "inet nexicloud_fw": default drop, then only the
+# flows listed here. Other tables (fail2ban, Docker) are never touched.
+# Administration: Ansible controller and the Proxmox host (tests). `pct exec`
+# does not go through the network and stays available whatever the rules.
+firewall_admin_sources: ["10.10.10.1", "{{ hostvars['ansible-01'].ansible_host }}"]
+firewall_monitoring_sources: "{{ groups['monitoring'] | map('extract', hostvars, 'ansible_host') | list }}"
+firewall_lb_sources: "{{ groups['corp_lb'] | map('extract', hostvars, 'ansible_host') | list }}"
+# Rules common to every filtered CT.
+firewall_base_rules:
+  - {port: 22, from: "{{ firewall_admin_sources }}", comment: "SSH: Ansible and the host"}
+  - {port: 9100, from: "{{ firewall_monitoring_sources }}", comment: "node_exporter: Prometheus"}
+# Per group/host rules: list of {port, proto (tcp), from: [ip...], comment}.
+firewall_rules: []

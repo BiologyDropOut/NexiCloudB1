@@ -7,3 +7,8 @@ PermitEmptyPasswords no
 MaxAuthTries 3
 LoginGraceTime 30
 X11Forwarding no
+# Audit (task 10.4): no pivoting through SSH, and who logged in with which key.
+AllowTcpForwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+LogLevel VERBOSE

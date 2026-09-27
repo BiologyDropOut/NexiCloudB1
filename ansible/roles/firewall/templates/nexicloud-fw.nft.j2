@@ -1,0 +1,20 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Idempotent: the table is created, deleted, then created again with its rules.
+table inet nexicloud_fw
+delete table inet nexicloud_fw
+table inet nexicloud_fw {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        meta l4proto { icmp, ipv6-icmp } accept
+{% for r in firewall_base_rules + firewall_rules %}
+        # {{ r.comment }}
+        ip saddr { {{ r.from | join(', ') }} } {{ r.proto | default('tcp') }} dport {{ r.port }} accept
+{% endfor %}
+        # Dropped packets are counted (nft list table inet nexicloud_fw).
+        counter drop
+    }
+}

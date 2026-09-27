@@ -2,3 +2,11 @@
 # Current primary of the shop database. The other host of the group is the
 # replica (mariadb_role in the inventory).
 mariadb_master: shop-db-master
+
+# Inbound flows of the databases (role firewall, task 10.4): MariaDB only from
+# the shop front-ends and the other database (replication).
+firewall_rules:
+  - port: 3306
+    from: "{{ (groups['shop_web'] + groups['shop_db']) | reject('equalto', inventory_hostname) | map('extract', hostvars, 'ansible_host') | list }}"
+    comment: "MariaDB: shop front-ends and replication"
+  - {port: 9104, from: "{{ firewall_monitoring_sources }}", comment: "mysqld_exporter: Prometheus"}

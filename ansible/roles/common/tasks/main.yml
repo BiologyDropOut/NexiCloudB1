@@ -17,6 +17,9 @@
 - name: SSH hardening
   ansible.builtin.import_tasks: ssh.yml
 
+- name: Postfix banner
+  ansible.builtin.import_tasks: postfix.yml
+
 - name: Automatic security updates
   ansible.builtin.import_tasks: unattended_upgrades.yml
 

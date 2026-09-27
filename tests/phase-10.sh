@@ -129,4 +129,44 @@ for _ in $(seq 1 20); do
 done
 if [[ -n "$back" ]]; then pass "attacker unbanned: test-01 gets 200 again"; else fail "test-01 still blocked after unban"; fi
 
+section "10.4 Audit de sécurité"
+assert_file_nonempty "docs/audit-securite.md" "$REPO_ROOT/docs/audit-securite.md"
+for level in Critique Avertissement Info; do
+  assert_cmd "audit report: section $level" grep -q "^## .*$level" "$REPO_ROOT/docs/audit-securite.md"
+done
+# tcp_open FROM_CT IP PORT: 0 if the port accepts a connection from that CT.
+tcp_open() { pct exec "$1" -- timeout 3 bash -c "</dev/tcp/$2/$3" 2>/dev/null; }
+# C1 and C2 (fixed): monitoring, databases and Gitea closed to the other CTs...
+closed=""
+for t in 10.10.10.141:9090 10.10.10.141:9093 10.10.10.141:9094 10.10.10.141:9115 10.10.10.141:3000 \
+         10.10.10.121:3306 10.10.10.122:3306 10.10.10.131:3000 10.10.10.131:2222; do
+  tcp_open "$CLIENT" "${t%:*}" "${t#*:}" && closed+=" $t"
+done
+if [[ -z "$closed" ]]; then pass "from test-01: monitoring, MariaDB and Gitea ports filtered"; else fail "still reachable from test-01:$closed"; fi
+# ...while the legitimate flows still work.
+assert_cmd "shop-web-01 -> shop-db-master:3306 allowed" tcp_open 123 10.10.10.121 3306
+assert_cmd "shop-db-slave -> shop-db-master:3306 allowed (replication)" tcp_open 122 10.10.10.121 3306
+assert_cmd "corp-lb-01 -> monitor-01:3000 allowed (Grafana through HAProxy)" tcp_open 115 10.10.10.141 3000
+assert_cmd "corp-lb-01 -> git-01:3000 allowed (Gitea through HAProxy)" tcp_open 115 10.10.10.131 3000
+assert_cmd "Alertmanager cluster port 9094 not listening" bash -c "! pct exec 141 -- ss -tlnH | awk '{print \$4}' | grep -q ':9094\$'"
+# W: SSH and Postfix hardening on every CT, no world-writable file.
+bad_ssh="" bad_banner="" ww=""
+for ct in $(pct list | awk 'NR > 1 && $2 == "running" {print $1}'); do
+  pct exec "$ct" -- sshd -T 2>/dev/null | grep -qx 'allowtcpforwarding no' || bad_ssh+=" $ct"
+  if pct exec "$ct" -- test -f /etc/postfix/main.cf; then
+    # shellcheck disable=SC2016 # literal value of main.cf, expanded by Postfix
+    [[ $(pct exec "$ct" -- postconf -h smtpd_banner) == '$myhostname ESMTP' ]] || bad_banner+=" $ct"
+  fi
+  n=$(pct exec "$ct" -- bash -c 'find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -perm -0002 -print 2>/dev/null | wc -l')
+  (( n == 0 )) || ww+=" $ct($n)"
+done
+if [[ -z "$bad_ssh" ]]; then pass "SSH: TCP/agent forwarding disabled on every CT"; else fail "SSH forwarding still allowed on:$bad_ssh"; fi
+if [[ -z "$bad_banner" ]]; then pass "Postfix banner without software name"; else fail "Postfix banner on:$bad_banner"; fi
+if [[ -z "$ww" ]]; then pass "no world-writable file on any CT"; else fail "world-writable files on:$ww"; fi
+# Exposure from outside: exactly the ports listed in docs/audit-securite.md.
+expected="22 53 80 111 443 3128 8006 12256 24132 31913"
+open_ports=$(pct exec "$CLIENT" -- nmap -Pn -sS -p- --min-rate 3000 -T4 --open "$HOST_IP" -oG - 2>/dev/null |
+  grep -oP '\d+(?=/open/tcp)' | sort -n | tr '\n' ' ' | sed 's/ $//')
+if [[ "$open_ports" == "$expected" ]]; then pass "host $HOST_IP: open TCP ports = documented list ($expected)"; else fail "host $HOST_IP open ports: '$open_ports' (expected '$expected')"; fi
+
 summary

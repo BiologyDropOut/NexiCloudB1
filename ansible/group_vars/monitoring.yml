@@ -1,0 +1,9 @@
+---
+# Inbound flows of monitor-01 (role firewall, task 10.4). Prometheus,
+# Alertmanager and blackbox are only used locally (Grafana, Prometheus) and by
+# the host (tests): a compromised CT can no longer silence the alerts.
+firewall_rules:
+  - {port: 3000, from: "{{ firewall_lb_sources }}", comment: "Grafana: through HAProxy only (IP restriction)"}
+  - {port: 9090, from: ["10.10.10.1"], comment: "Prometheus API: the host (tests)"}
+  - {port: 9093, from: ["10.10.10.1"], comment: "Alertmanager API: the host (tests)"}
+  - {port: 9100, from: ["{{ ansible_host }}"], comment: "node_exporter scraped by the local Prometheus"}

@@ -1,0 +1,16 @@
+# {{ ansible_managed }}
+[Unit]
+Description=NexiCloud inbound firewall (nftables table inet nexicloud_fw)
+Wants=network-pre.target
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nexicloud-fw.nft
+ExecReload=/usr/sbin/nft -f /etc/nexicloud-fw.nft
+# Only our table: fail2ban and Docker keep theirs.
+ExecStop=/usr/sbin/nft delete table inet nexicloud_fw
+
+[Install]
+WantedBy=multi-user.target

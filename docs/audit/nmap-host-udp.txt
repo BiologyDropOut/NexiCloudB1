@@ -1,0 +1,21 @@
+# Nmap 7.95 scan initiated Sun Sep 27 20:07:44 2026 as: nmap -Pn -sU --top-ports 30 -T4 --open -oN /root/nmap-host-udp.txt 192.168.1.222
+Warning: 192.168.1.222 giving up on port because retransmission cap hit (6).
+Nmap scan report for 192.168.1.222
+Host is up (0.00011s latency).
+Not shown: 17 closed udp ports (port-unreach)
+PORT      STATE         SERVICE
+53/udp    open          domain
+69/udp    open|filtered tftp
+111/udp   open          rpcbind
+123/udp   open|filtered ntp
+139/udp   open|filtered netbios-ssn
+500/udp   open|filtered isakmp
+520/udp   open|filtered route
+631/udp   open|filtered ipp
+997/udp   open|filtered maitrd
+998/udp   open|filtered puparp
+3283/udp  open|filtered netassistant
+5353/udp  open|filtered zeroconf
+49152/udp open|filtered unknown
+
+# Nmap done at Sun Sep 27 20:07:56 2026 -- 1 IP address (1 host up) scanned in 12.01 seconds

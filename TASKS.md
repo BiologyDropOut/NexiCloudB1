@@ -187,7 +187,7 @@
   - `siege` progressif (50, 100, 200 utilisateurs) sur la VIP Corporate, avec le CT de test exclu de fail2ban.
   - **Acceptation** : un rapport `docs/test-reports/charge.md` contient le débit, la latence p95, le taux d'erreurs et des captures des métriques, avant et après le scale-out.
 
-- [ ] **10.4 Audit de sécurité**
+- [x] **10.4 Audit de sécurité**
   - `nmap` depuis l'extérieur et depuis le réseau interne, `lynis audit system` sur chaque CT, recherche des fichiers accessibles en écriture à tous.
   - **Acceptation** : `docs/audit-securite.md` classe les résultats (critique, avertissement, info) avec un plan de remédiation. Les points critiques sont corrigés et le rapport est relancé.
 
