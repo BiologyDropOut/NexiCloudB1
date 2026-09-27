@@ -22,6 +22,8 @@ defaults
     # A stopped CT does not answer at all: fail fast, then retry on another
     # server, so that losing a backend does not produce client errors.
     timeout connect 1s
+    # Slowloris: a client must send its full request headers within 10 s.
+    timeout http-request 10s
     timeout client 30s
     timeout server 30s
     retries 2
@@ -30,6 +32,12 @@ defaults
 frontend fe_http
     bind :80
     bind :443 ssl crt {{ haproxy_tls_cert }} alpn h2,http/1.1
+    # Anti-DDoS (task 10.2): request rate per source IP, 429 above the limit.
+    # fail2ban bans the IPs that keep getting 429 (journal of haproxy).
+    stick-table type ip size 100k expire 60s store http_req_rate({{ haproxy_ratelimit_period }})
+    acl trusted_src src 127.0.0.0/8 {{ security_trusted_ips | join(' ') }}
+    http-request track-sc0 src unless trusted_src
+    http-request deny deny_status 429 if !trusted_src { sc_http_req_rate(0) gt {{ haproxy_ratelimit_requests }} }
     # Everything is served over HTTPS: plain HTTP only gets a permanent redirect.
     http-request redirect scheme https code 301 unless { ssl_fc }
     # The applications (WordPress, Gitea, Grafana) build their URLs from it.

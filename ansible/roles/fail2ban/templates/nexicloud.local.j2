@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+[DEFAULT]
+ignoreip = {{ fail2ban_ignoreip | join(' ') }}
+banaction = nftables-allports
+banaction_allports = nftables-allports
+
+# Anti-DDoS: HAProxy answered 429 (rate limit) too often to the same IP.
+[haproxy-ratelimit]
+enabled = true
+backend = systemd
+filter = haproxy-ratelimit
+maxretry = {{ fail2ban_haproxy_maxretry }}
+findtime = {{ fail2ban_haproxy_findtime }}
+bantime = {{ fail2ban_haproxy_bantime }}

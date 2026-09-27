@@ -1,0 +1,10 @@
+---
+# Test CT (test-01): load and security testing tools (tasks 10.2 and 10.3).
+- name: Test client
+  hosts: test
+  become: true
+  tasks:
+    - name: Load testing and scanning tools
+      ansible.builtin.apt:
+        name: [siege, nmap]
+        state: present

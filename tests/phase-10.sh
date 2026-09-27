@@ -63,4 +63,70 @@ else
   fail "boutique: http:// links left (mixed content)"
 fi
 
+section "10.2 Anti-DDoS"
+ATTACKER=10.10.10.100   # test-01
+vip_holder() {
+  for lb in 115 116; do
+    pct exec "$lb" -- ip -4 -o addr show eth0 | grep -q " $VIP/" && { echo "$lb"; return; }
+  done
+}
+# shellcheck disable=SC2317 # called by the EXIT trap
+unban() {
+  local lb
+  for lb in 115 116; do
+    pct exec "$lb" -- fail2ban-client set haproxy-ratelimit unbanip "$ATTACKER" >/dev/null 2>&1 || true
+  done
+}
+trap unban EXIT
+
+for lb in 115 116; do
+  assert_cmd "corp-lb 10.10.10.$lb: HAProxy rate limit (stick-table, 429)" pct exec "$lb" -- \
+    grep -q 'deny deny_status 429 if !trusted_src { sc_http_req_rate(0) gt' /etc/haproxy/haproxy.cfg
+  assert_cmd "corp-lb 10.10.10.$lb: fail2ban jail haproxy-ratelimit active" pct exec "$lb" -- \
+    fail2ban-client status haproxy-ratelimit
+done
+lb=$(vip_holder)
+log "VIP on CT $lb, attacker $ATTACKER (test-01), legitimate client: the host (10.10.10.1)"
+unban
+
+# Legitimate client: one request every 0.5 s during the whole attack.
+legit_log=$(mktemp)
+( for _ in $(seq 1 90); do
+    curl -s -o /dev/null -w '%{http_code}\n' --max-time 3 --resolve "www.nexicloud.sio:443:$VIP" https://www.nexicloud.sio/
+    sleep 0.5
+  done > "$legit_log" ) &
+legit_pid=$!
+siege_out=$(pct exec "$CLIENT" -- siege -c 200 -t 30S -b https://www.nexicloud.sio/ 2>&1 | grep -E 'Transactions|Successful|Failed' | tr -s ' \t\n' ' ' || true)
+log "siege -c 200 -t 30S: $siege_out"
+banned=""
+for _ in $(seq 1 15); do
+  status=$(pct exec "$lb" -- fail2ban-client status haproxy-ratelimit)
+  grep -q "Banned IP list:.*$ATTACKER" <<< "$status" && { banned=1; break; }
+  sleep 2
+done
+if [[ -n "$banned" ]]; then
+  pass "attacker $ATTACKER banned: $(grep -E 'Total failed|Banned IP list' <<< "$status" | tr -s ' \t\n|`-' ' ')"
+else
+  fail "attacker $ATTACKER not banned"
+fi
+if pct exec "$lb" -- nft list set inet f2b-table addr-set-haproxy-ratelimit 2>/dev/null | grep -q "$ATTACKER"; then
+  pass "ban applied by nftables on the load-balancer"
+else
+  fail "no nftables ban for $ATTACKER"
+fi
+code=$(pct exec "$CLIENT" -- curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://www.nexicloud.sio/ || true)
+if [[ "$code" == 000 ]]; then pass "banned attacker gets no answer at all"; else fail "banned attacker still gets HTTP $code"; fi
+wait "$legit_pid"
+n=$(grep -c . "$legit_log"); ok=$(grep -c '^200$' "$legit_log" || true)
+if (( n > 0 && ok == n )); then pass "legitimate client during the attack: $ok/$n HTTP 200"; else fail "legitimate client: $ok/$n HTTP 200 ($(sort "$legit_log" | uniq -c | tr -s ' \n' ' '))"; fi
+rm -f "$legit_log"
+
+unban
+back=""
+for _ in $(seq 1 20); do
+  [[ $(pct exec "$CLIENT" -- curl -s -o /dev/null -w '%{http_code}' --max-time 5 https://www.nexicloud.sio/ || true) == 200 ]] && { back=1; break; }
+  sleep 2
+done
+if [[ -n "$back" ]]; then pass "attacker unbanned: test-01 gets 200 again"; else fail "test-01 still blocked after unban"; fi
+
 summary

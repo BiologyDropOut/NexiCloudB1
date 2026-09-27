@@ -47,3 +47,7 @@ haproxy_tls_ips: ["10.10.10.110", "192.168.1.222", "{{ ansible_host }}"]
 haproxy_tls_days: 397
 haproxy_tls_renew_days: 30
 haproxy_hsts_max_age: 31536000
+# Anti-DDoS (task 10.2): per source IP, above this rate HAProxy answers 429,
+# and fail2ban (role fail2ban) bans the IPs that keep getting 429.
+haproxy_ratelimit_requests: 500   # requests...
+haproxy_ratelimit_period: 10s     # ...per period (50 req/s: far above a browser)

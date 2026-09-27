@@ -32,6 +32,7 @@ tests/phase-00.sh       # une phase
 | Git interne (Gitea) | `git-01` (131) | `https://git.nexicloud.sio/`, SSH `git.nexicloud.sio:31913` | [`docs/runbooks/git.md`](docs/runbooks/git.md) |
 | Staging Docker + CI/CD (Gitea Actions) | `staging-01` (133), `ci-01` (132) | `https://staging.nexicloud.sio` (réseau maison et interne uniquement) | [`docs/runbooks/ci.md`](docs/runbooks/ci.md) |
 | Supervision (Prometheus, Alertmanager, Grafana) | `monitor-01` (141) | `https://monitor.nexicloud.sio` (réseau maison et interne uniquement) | [`docs/runbooks/monitoring.md`](docs/runbooks/monitoring.md) |
+| Anti-DDoS (limitation HAProxy, fail2ban) | `corp-lb-01..02` | 429 au-delà de 50 req/s par IP, ban nftables de 10 min | [`docs/runbooks/anti-ddos.md`](docs/runbooks/anti-ddos.md) |
 | DNS (Unbound), zone `nexicloud.sio` | `dns-01` (101) | `10.10.10.101:53` (interne), `192.168.1.222:53` (réseau maison, vue dédiée) | [`docs/runbooks/dns.md`](docs/runbooks/dns.md) |
 | Sauvegardes (`vzdump`, dumps MariaDB, binlogs, uploads) | host, disque dédié `/mnt/pve-backup` | `infra/proxmox/setup_backup.sh`, jobs `vzdump` à 01:00 et 01:30, binlogs toutes les 15 min | [`docs/runbooks/sauvegarde-restauration.md`](docs/runbooks/sauvegarde-restauration.md) |
 

@@ -31,3 +31,6 @@
 
 - name: Monitoring
   ansible.builtin.import_playbook: monitoring.yml
+
+- name: Test client
+  ansible.builtin.import_playbook: test_client.yml

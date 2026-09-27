@@ -11,3 +11,4 @@
   roles:
     - haproxy
     - keepalived
+    - fail2ban

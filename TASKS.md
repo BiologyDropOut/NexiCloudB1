@@ -179,7 +179,7 @@
   - **Acceptation** : `curl --cacert ca.pem https://www.nexicloud.sio` renvoie 200, et le HTTP renvoie une 301.
   - Écart validé (2026-09-27) : CA interne créée avec OpenSSL et certificats émis par Ansible (`community.crypto`), plutôt que `step-ca` ou `mkcert` (voir `docs/runbooks/https.md`).
 
-- [ ] **10.2 Anti-DDoS**
+- [x] **10.2 Anti-DDoS**
   - Rate-limiting HAProxy (stick-tables), `fail2ban` avec une jail sur les logs HAProxy/Nginx.
   - **Acceptation** (`tests/phase-10.sh`) : `siege -c 200 -t 30S` depuis le CT de test entraîne le bannissement de l'IP attaquante (visible dans `fail2ban-client status`), pendant qu'un client légitime continue d'obtenir des 200. On débannit ensuite.
 

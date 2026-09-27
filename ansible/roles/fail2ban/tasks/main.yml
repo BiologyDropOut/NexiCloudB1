@@ -1,0 +1,25 @@
+---
+- name: Install fail2ban (journal reader included)
+  ansible.builtin.apt:
+    name: [fail2ban, python3-systemd]
+    state: present
+
+- name: Filter for the HAProxy rate limit
+  ansible.builtin.copy:
+    src: haproxy-ratelimit.conf
+    dest: /etc/fail2ban/filter.d/haproxy-ratelimit.conf
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Jails
+  ansible.builtin.template:
+    src: nexicloud.local.j2
+    dest: /etc/fail2ban/jail.d/nexicloud.local
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    enabled: true
+    state: started

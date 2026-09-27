@@ -1,0 +1,6 @@
+---
+# Ban the IPs that keep being rate-limited by HAProxy (429), task 10.2.
+fail2ban_haproxy_maxretry: 20    # 429 answers...
+fail2ban_haproxy_findtime: 60    # ...within this many seconds
+fail2ban_haproxy_bantime: 600    # ban duration (s), on every port of the load-balancer
+fail2ban_ignoreip: "{{ ['127.0.0.1/8'] + security_trusted_ips }}"

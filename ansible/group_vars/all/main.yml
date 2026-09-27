@@ -22,3 +22,7 @@ pve_token_id: agent@pve!nexicloud
 # Internal CA (task 10.1, infra/proxmox/create_ca.sh): certificate trusted by
 # every CT, key in the vault (vault_pki_ca_key), used only on the controller.
 pki_ca_cert: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../pki/nexicloud-ca.pem') }}"
+
+# Anti-DDoS (task 10.2): internal services that poll a lot (CI runner, monitoring
+# probes) are neither rate-limited by HAProxy nor banned by fail2ban.
+security_trusted_ips: [10.10.10.132, 10.10.10.141]
