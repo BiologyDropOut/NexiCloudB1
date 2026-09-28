@@ -55,8 +55,13 @@ fi
 section "0.5 CI de lint sur GitHub"
 assert_file_nonempty ".github/workflows/lint.yml exists" "$REPO_ROOT/.github/workflows/lint.yml"
 head_sha=$(git -C "$REPO_ROOT" rev-parse origin/main)
-lint_run=$(gh run list -R BiologyDropOut/NexiCloudB1 --workflow lint.yml --commit "$head_sha" -L 1 \
-  --json status,conclusion -q '.[0] | "\(.status)/\(.conclusion)"' 2>/dev/null || true)
+# Right after a push the run is still queued or in progress: wait for it (5 min max).
+for _ in $(seq 1 30); do
+  lint_run=$(gh run list -R BiologyDropOut/NexiCloudB1 --workflow lint.yml --commit "$head_sha" -L 1 \
+    --json status,conclusion -q '.[0] | "\(.status)/\(.conclusion)"' 2>/dev/null || true)
+  [[ "$lint_run" == completed/* ]] && break
+  sleep 10
+done
 if [[ "$lint_run" == "completed/success" ]]; then
   pass "lint workflow green on origin/main (${head_sha:0:7})"
 else
