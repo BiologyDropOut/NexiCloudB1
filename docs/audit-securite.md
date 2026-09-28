@@ -21,7 +21,7 @@ Critères de classement :
 | Niveau | Nombre | Corrigés | Restants |
 |---|---|---|---|
 | Critique | 2 | **2** | 0 |
-| Avertissement | 11 | 3 | 8 (plan ci-dessous) |
+| Avertissement | 12 | 3 | 9 (plan ci-dessous) |
 | Info | 7 | — | — |
 
 | Indicateur | Avant | Après |
@@ -67,6 +67,7 @@ Critères de classement :
 | A9 | Exporters (9100, 8405) et backends Nginx (80) joignables depuis tous les CT | Cartographie de l'infrastructure, contournement de HAProxy pour le site statique | Étendre le rôle `firewall` à tous les CT (micro-segmentation complète), après avoir recensé les flux des tests |
 | A10 | Pas de journalisation centralisée ni d'audit système (lynis LOGG-2154, ACCT-9628) | Traces perdues si un CT est compromis ou détruit, pas de preuve pour la notification RGPD (article 33) | Centraliser les journaux (Loki ou `systemd-journal-remote` sur `monitor-01`) et activer `auditd` sur les CT sensibles |
 | A11 | Sauvegardes non chiffrées et non externalisées | Voir `docs/runbooks/sauvegarde-restauration.md` | Proxmox Backup Server hors site, avec chiffrement côté client |
+| A12 | **Résolveur DNS récursif exposé au réseau maison** (`192.168.1.222:53` TCP/UDP → `dns-01`, vue « home », écart validé à la tâche 2.1). **Conservé à la demande du client** (2026-09-28) | Déjà limité par `access-control` (seuls `192.168.1.0/24`, le réseau interne et localhost sont servis, `refuse` pour le reste) et par une vue qui ne publie que les noms des services. Risques restants : réflexion et amplification DNS depuis le LAN (aucune limite de débit), résolutions transmises en clair aux résolveurs publics (pas de DNS-over-TLS), un seul serveur (A7) | **Point d'amélioration de l'infrastructure**, sans suppression du service : 1) limiter le débit par client (`ip-ratelimit`, `ratelimit`) et refuser les requêtes `ANY` (`deny-any: yes`) ; 2) chiffrer le transfert vers l'amont (`forward-tls-upstream: yes`, résolveurs DoT) ; 3) vérifier que la validation DNSSEC est active (ancre de confiance de Debian) et la tester dans `tests/phase-02.sh` ; 4) second résolveur (A7) ; 5) superviser le volume de requêtes (exporter Unbound dans Prometheus) |
 
 ## Info
 
@@ -88,7 +89,7 @@ Critères de classement :
 | 2 | A5 : restreindre 8006, 22 et 3128 du host au poste d'administration ou à Tailscale | Validation humaine, avant toute mise en production |
 | 3 | A9 : micro-segmentation de tous les CT avec le rôle `firewall` | Phase suivante (après recensement des flux) |
 | 4 | A10 : journalisation centralisée et `auditd` | Avant la production (RGPD, article 33) |
-| 5 | A7 : second résolveur DNS | Avant la production |
+| 5 | A7 et A12 : second résolveur DNS, puis durcissement du résolveur récursif conservé (limitation de débit, `deny-any`, DNS-over-TLS vers l'amont, DNSSEC testé) | Avant la production |
 | 6 | A6, A8, A11 | Architecture de production (multi-nodes, PBS hors site) |
 
 Le rapport a été relancé après correction (`docs/audit/lynis-apres.csv`, `docs/audit/nmap-internal-after.txt`). Le test `tests/phase-10.sh` vérifie à chaque exécution que les corrections sont en place, et que l'exposition externe correspond exactement à la liste documentée ici.
