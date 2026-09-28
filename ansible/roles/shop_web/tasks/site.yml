@@ -85,3 +85,18 @@
   run_once: true
   changed_when: true
   when: shop_web_url is match('https://') and (shop_web_http_urls.stdout | int) > 0
+
+# Order storage: WooCommerce enables HPOS (custom order tables) on a new shop
+# only on a later web request, so a rebuilt shop could stay on the legacy posts
+# storage (seen in task 12.1). The choice is made explicit and reproducible.
+- name: HPOS status
+  ansible.builtin.command: wp wc hpos status --path={{ shop_web_root }} --allow-root
+  register: shop_web_hpos
+  changed_when: false
+  run_once: true
+
+- name: Enable HPOS (custom order tables)
+  ansible.builtin.command: wp wc hpos enable --path={{ shop_web_root }} --allow-root
+  when: "'HPOS enabled?: yes' not in shop_web_hpos.stdout"
+  run_once: true
+  changed_when: true

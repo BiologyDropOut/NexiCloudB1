@@ -116,6 +116,20 @@ tests/load/charge.sh      # test de montée en charge (manuel, ≈ 10 min)
 
 Chaque script affiche `[PASS]` ou `[FAIL]` pour chaque vérification. Les tests de bascule (arrêt d'un backend, d'un load-balancer, d'un frontal) remettent le système dans son état initial. Pour lancer une longue série sans dépendre du terminal : `systemd-run --unit=nexicloud-run-all --working-directory=$PWD tests/run_all.sh`.
 
+## Reproductibilité (tâche 12.1)
+
+Le 2026-09-28, les 16 CT du PoC (tous sauf `ansible-01`) ont été **détruits puis reconstruits uniquement depuis ce dépôt** avec `make deploy`, et `make test` est ensuite entièrement vert. Détail : [rapport de la phase 12](docs/test-reports/phase-12.md).
+
+| Mesure | Temps |
+|---|---|
+| Sauvegarde complète avant destruction (`vzdump` des 16 CT) | 4 min |
+| Destruction des 16 CT | 1 min |
+| **Déploiement complet en un passage** (`make deploy`, 16 CT créés et configurés, estimation d'après les journaux) | **≈ 40 à 45 min** |
+| Délai réel de la reconstruction, corrections des défauts de reproductibilité comprises | 68 min |
+| Vérification complète (`make test`, phases 0 à 11) | ≈ 17 min |
+
+La reconstruction a révélé 5 défauts, tous corrigés dans le code : l'ordre DNS au démarrage, la reprise après un échec, les clés SSH des CT recréés, le stockage des commandes WooCommerce et un test Grafana non reproductible.
+
 ## Limites connues du PoC
 
 Un seul node, donc aucune tolérance à sa panne. Sauvegardes sur la même machine, non chiffrées. Journaux non centralisés. Les points ouverts et leur plan de remédiation sont dans l'[audit de sécurité](docs/audit-securite.md#plan-de-remédiation) et le [document RGPD](docs/rgpd.md#points-à-traiter-avant-la-production).
@@ -136,4 +150,4 @@ Un seul node, donc aucune tolérance à sa panne. Sauvegardes sur la même machi
 | 9 : Sauvegardes | ✅ terminée (tag `phase-09-backup`) |
 | 10 : Sécurité | ✅ terminée (tag `phase-10-security`) |
 | 11 : RGPD et documentation | ✅ terminée (tag `phase-11-docs`) |
-| 12 : Reproductibilité | ⬜ à faire |
+| 12 : Reproductibilité | ✅ terminée (release `v1.0`) |

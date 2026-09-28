@@ -77,22 +77,36 @@ prepare_new() {
     ip=$(awk -v h="$h" '$2 == h {print "10.10.10." $1}' "$P/cts.list")
     for _ in $(seq 1 60); do pct exec "$CONTROLLER" -- bash -c "</dev/tcp/$ip/22" 2>/dev/null && break; sleep 2; done
     pct exec "$CONTROLLER" -- su - nexiadmin -c "ssh-keygen -R $ip >/dev/null 2>&1; ssh-keygen -R $h >/dev/null 2>&1" || true
+    # A recreated git-01 also has a new Gitea SSH key (shop code fetched by the controller).
+    if [[ "$h" == git-01 ]]; then
+      pct exec "$CONTROLLER" -- su - nexiadmin -c "ssh-keygen -R '[git.nexicloud.sio]:31913' >/dev/null 2>&1" || true
+    fi
   done
 }
-# bootstrap_new <hostname...>: root bootstrap (once), see playbooks/bootstrap.yml.
+# bootstrap_new <hostname...>: root bootstrap, see playbooks/bootstrap.yml.
+# Only for CTs without the admin account yet: whether they were created by
+# this run or by an interrupted one (root SSH is disabled afterwards).
 bootstrap_new() {
-  (( $# > 0 )) || return 0
-  prepare_new "$@"
-  ansible ansible-playbook playbooks/bootstrap.yml --limit "$(IFS=,; echo "$*")"
+  local h ctid todo=()
+  for h in "$@"; do
+    ctid=$(awk -v h="$h" '$2 == h {print $1}' "$P/cts.list")
+    pct exec "$ctid" -- id nexiadmin >/dev/null 2>&1 || todo+=("$h")
+  done
+  echo "[deploy] root bootstrap needed for: ${todo[*]:-none}"
+  (( ${#todo[@]} > 0 )) || return 0
+  prepare_new "${todo[@]}"
+  ansible ansible-playbook playbooks/bootstrap.yml --limit "$(IFS=,; echo "${todo[*]}")"
 }
 
 # dns-01 must answer before the other CTs are created: they resolve through
-# it from their first apt update.
-if [[ " ${new_cts[*]} " == *" dns-01 "* ]]; then
+# it from their first apt update. Also re-run after an interrupted deployment.
+# (dig +short prints its errors on stdout too: an IPv4 address is required.)
+dns_ok() { dig +time=2 +tries=1 +short @10.10.10.101 deb.debian.org 2>/dev/null | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; }
+if ! dns_ok; then
   log "3b/9 Configuration of dns-01 first"
   bootstrap_new dns-01
   ansible ansible-playbook playbooks/site.yml --limit dns-01
-  new_cts=()
+  dns_ok || die "dns-01 does not resolve after its configuration"
 fi
 
 log "4/9 Containers (infra/proxmox/cts.list)"
@@ -111,8 +125,9 @@ if [[ " ${new_cts[*]} " == *" shop-db-master "* ]] && [[ -n "$(ls -A "$binlogs" 
   echo "[deploy] new primary: previous binlog archive moved to $binlogs-before-*"
 fi
 
-log "5/9 Root bootstrap of the new CTs: ${new_cts[*]:-none}"
-bootstrap_new "${new_cts[@]}"
+log "5/9 Root bootstrap of the CTs not managed yet"
+mapfile -t all_cts < <(awk '!/^#/ && NF && $2 != "dns-01" {print $2}' "$P/cts.list")
+bootstrap_new "${all_cts[@]}"
 
 log "6/9 Internal CA and host exporter"
 "$P/create_ca.sh"

@@ -1,4 +1,7 @@
 ---
-# dns-01 resolves through its own Unbound.
+# dns-01 resolves through its own Unbound, with a public fallback: the common
+# role runs before the unbound role, and dns-01 must still reach the Debian
+# mirrors to install Unbound on a fresh CT (or if Unbound is down).
 common_dns_servers:
   - 127.0.0.1
+  - 1.1.1.1

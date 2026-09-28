@@ -54,10 +54,12 @@ if [[ -n "$ts_ip" ]]; then
 fi
 assert_cmd "14633 not exposed (Grafana goes through ports 80/443)" bash -c "! nft list chain ip portfw portfw | grep -q 'dport 14633 '"
 live=$(grafana https://monitor.nexicloud.sio/api/dashboards/uid/nexicloud-overview)
+# Content comparison: the version number is Grafana's own counter (it starts
+# again at 1 on a new Grafana database, see task 12.1).
+content='[.panels[] | {title, exprs: [.targets[]?.expr]}]'
 if [[ $(jq -r '.meta.provisioned' <<< "$live") == true && \
-      $(jq -r '.dashboard.panels | length' <<< "$live") == $(jq -r '.panels | length' "$DASH") && \
-      $(jq -r '.dashboard.version' <<< "$live") == $(jq -r '.version' "$DASH") ]]; then
-  pass "dashboard \"$(jq -r .title "$DASH")\" provisioned from the repo JSON (version $(jq -r .version "$DASH"))"
+      $(jq -c ".dashboard | $content" <<< "$live") == "$(jq -c "$content" "$DASH")" ]]; then
+  pass "dashboard \"$(jq -r .title "$DASH")\" provisioned from the repo JSON ($(jq '.panels | length' "$DASH") panels, same queries)"
 else
   fail "dashboard not in sync with the repo JSON"
 fi
