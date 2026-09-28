@@ -5,7 +5,8 @@
 #      nexicloud-critical : shop databases + Gitea, 7 daily backups kept;
 #      nexicloud-standard : the other CTs, 3 backups kept (disk budget, see
 #                           docs/runbooks/sauvegarde-restauration.md);
-#      test-01 (100) and restore-tmp (149) are not backed up.
+#      test-01 (100) and restore-tmp (149) are not backed up;
+#      repeat-missed: a run missed while the node was off starts at next boot.
 #  - nexicloud-backup (files/backup/nexicloud-backup.sh) and its timers:
 #      daily mariadb-dump from the replica, binlog archive every 15 min,
 #      daily archive of the shared uploads (bind mount, skipped by vzdump).
@@ -35,12 +36,13 @@ vzdump_job() {
   local id=$1 args
   args=(--schedule "$2" --vmid "$3" --prune-backups "$4" --comment "$5"
         --storage "$STORAGE" --mode snapshot --compress zstd --enabled 1
-        --notes-template '{{guestname}}')
+        --notes-template '{{guestname}}' --repeat-missed 1)
   if pvesh get "/cluster/backup/$id" --output-format json >/dev/null 2>&1; then
     local cur
     cur=$(pvesh get "/cluster/backup/$id" --output-format json)
-    if [[ $(jq -r '[.schedule, .vmid, (."prune-backups" | to_entries | map("\(.key)=\(.value)") | join(",")), .storage] | join("|")' <<< "$cur") \
-          != "$2|$3|$4|$STORAGE" ]]; then
+    if [[ $(jq -r '[.schedule, .vmid, (."prune-backups" | to_entries | map("\(.key)=\(.value)") | join(",")), .storage,
+                    (."repeat-missed" // 0 | tostring)] | join("|")' <<< "$cur") \
+          != "$2|$3|$4|$STORAGE|1" ]]; then
       pvesh set "/cluster/backup/$id" "${args[@]}"
       log "vzdump job $id updated"
     fi

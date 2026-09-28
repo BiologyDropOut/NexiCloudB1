@@ -29,3 +29,9 @@
 
 - `playbooks/audit.yml`, 1ʳᵉ exécution : `find` renvoie le code 1 dans les CT non privilégiés (montages lxcfs illisibles), même quand la recherche est complète. Le code de retour est maintenant ignoré, et le tube `| sort` est remplacé par `sort -o` (règle ansible-lint `risky-shell-pipe`).
 - Idempotence du rôle `firewall` : sur les bases, la liste des sources MariaDB changeait d'ordre à chaque exécution (le filtre `difference` ne conserve pas l'ordre). Remplacé par `reject`.
+
+## Incident de non-régression (2026-09-28) : coupure brutale du node
+
+La non-régression de fin de phase a échoué sur les phases 5, 8 et 9 après une coupure brutale du node pendant la nuit (redémarrage à 09:10) :
+- **Réplication arrêtée** (phases 5 et 8) : le *relay log* de l'esclave, pas encore écrit sur disque, était tronqué (« Event invalid »), et MariaDB n'a pas relancé la réplication. Réparée avec `STOP SLAVE; RESET SLAVE; START SLAVE` : avec GTID, la position appliquée est dans une table InnoDB résistante aux crashs, et le relay log est simplement téléchargé à nouveau. Rattrapage de 159 transactions, et sommes de contrôle identiques sur le maître et l'esclave pour `wp_posts`, `wp_postmeta`, `wp_options` et `wp_users`. **Aucune perte de données.** Prévention (rôle `mariadb`) : `relay_log_recovery = ON` sur l'esclave (il jette et retélécharge son relay log après un crash), et `sync_binlog = 1` sur les deux bases (aucune transaction validée absente du binlog après une coupure).
+- **Sauvegardes de la nuit manquées** (phase 9) : les jobs `vzdump` de 01:00 et 01:30 n'ont pas tourné, parce que le node était éteint. Le test l'a détecté à raison (archives de plus de 26 h), comme l'aurait fait l'alerte `BackupTooOld`. Prévention (`setup_backup.sh`) : option `repeat-missed`, pour qu'un job manqué tourne au démarrage suivant. Une sauvegarde complète a été relancée à la main (16 CT).
