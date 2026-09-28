@@ -218,5 +218,5 @@
   - **Acceptation** : `tests/run_all.sh` est entièrement vert après le redéploiement. Le temps total est mesuré et noté dans le README.
   - Écart validé (2026-09-28) : 4ᵉ tentative autorisée par l'humain au-delà de la limite de 3 (voir `docs/test-reports/phase-12.md`).
 
-- [ ] **12.2 Release**
+- [x] **12.2 Release**
   - `gh release create v1.0` avec un changelog généré à partir des commits.

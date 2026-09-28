@@ -3,7 +3,7 @@
 | Tâche | Date | Résultat | Détail |
 |---|---|---|---|
 | 12.1 Reconstruction depuis zéro | 2026-09-28 | ✅ `tests/run_all.sh` entièrement vert (phases 0 à 11) après la reconstruction | Validation humaine, sauvegarde complète « avant-12.1 » des 16 CT, **destruction des 16 CT** (tous sauf `ansible-01`, le CT de management), puis **redéploiement uniquement depuis le dépôt** avec `make deploy`. Le réseau du host n'a pas été touché (déjà conforme). 4 tentatives, la 4ᵉ autorisée explicitement par l'humain (détail ci-dessous). Chaque échec a révélé un défaut de reproductibilité invisible sur une infrastructure déjà en place, et chacun a été corrigé dans le code |
-| 12.2 Release | 2026-09-28 | voir `gh release view v1.0` | Release `v1.0` avec un changelog généré à partir des commits (`tools/changelog.sh`) |
+| 12.2 Release | 2026-09-28 | ✅ `v1.0` publiée | Tag `v1.0` et release GitHub. Changelog généré à partir des commits Conventional Commits par `tools/changelog.sh` (regroupés par phase et par type), versionné dans `CHANGELOG.md`. CI de lint verte sur le commit de la release |
 
 ## Chronologie de la reconstruction
 
