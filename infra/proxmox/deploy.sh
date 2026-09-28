@@ -69,6 +69,32 @@ pct exec "$CONTROLLER" -- test -s /home/nexiadmin/.vault_pass || {
   pct exec "$CONTROLLER" -- chown nexiadmin:nexiadmin /home/nexiadmin/.vault_pass
 }
 
+# prepare_new <hostname...>: wait for sshd, and forget the host key the kept
+# controller may still have for this address (a recreated CT has a new one).
+prepare_new() {
+  local h ip
+  for h in "$@"; do
+    ip=$(awk -v h="$h" '$2 == h {print "10.10.10." $1}' "$P/cts.list")
+    for _ in $(seq 1 60); do pct exec "$CONTROLLER" -- bash -c "</dev/tcp/$ip/22" 2>/dev/null && break; sleep 2; done
+    pct exec "$CONTROLLER" -- su - nexiadmin -c "ssh-keygen -R $ip >/dev/null 2>&1; ssh-keygen -R $h >/dev/null 2>&1" || true
+  done
+}
+# bootstrap_new <hostname...>: root bootstrap (once), see playbooks/bootstrap.yml.
+bootstrap_new() {
+  (( $# > 0 )) || return 0
+  prepare_new "$@"
+  ansible ansible-playbook playbooks/bootstrap.yml --limit "$(IFS=,; echo "$*")"
+}
+
+# dns-01 must answer before the other CTs are created: they resolve through
+# it from their first apt update.
+if [[ " ${new_cts[*]} " == *" dns-01 "* ]]; then
+  log "3b/9 Configuration of dns-01 first"
+  bootstrap_new dns-01
+  ansible ansible-playbook playbooks/site.yml --limit dns-01
+  new_cts=()
+fi
+
 log "4/9 Containers (infra/proxmox/cts.list)"
 while read -r ctid host ram disk opts; do
   [[ -z "$ctid" || "$ctid" == \#* || "$host" == dns-01 ]] && continue
@@ -76,16 +102,17 @@ while read -r ctid host ram disk opts; do
   create "$ctid" "$host" "$ram" "$disk" $opts
 done < "$P/cts.list"
 "$P/setup_shop_storage.sh"
-# Let the new CTs finish booting (network, sshd).
-for h in "${new_cts[@]}"; do
-  ip=$(awk -v h="$h" '$2 == h {print "10.10.10." $1}' "$P/cts.list")
-  for _ in $(seq 1 60); do pct exec "$CONTROLLER" -- bash -c "</dev/tcp/$ip/22" 2>/dev/null && break; sleep 2; done
-done
+
+# A new primary starts again at mariadb-bin.000001: the archived binlogs of the
+# previous one (same names) are moved aside, never mixed with the new ones.
+binlogs=/mnt/pve-backup/nexicloud/mysql/binlogs
+if [[ " ${new_cts[*]} " == *" shop-db-master "* ]] && [[ -n "$(ls -A "$binlogs" 2>/dev/null)" ]]; then
+  mv "$binlogs" "$binlogs-before-$(date +%Y%m%d-%H%M%S)"
+  echo "[deploy] new primary: previous binlog archive moved to $binlogs-before-*"
+fi
 
 log "5/9 Root bootstrap of the new CTs: ${new_cts[*]:-none}"
-if (( ${#new_cts[@]} > 0 )); then
-  ansible ansible-playbook playbooks/bootstrap.yml --limit "$(IFS=,; echo "${new_cts[*]}")"
-fi
+bootstrap_new "${new_cts[@]}"
 
 log "6/9 Internal CA and host exporter"
 "$P/create_ca.sh"

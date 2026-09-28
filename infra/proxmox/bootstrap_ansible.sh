@@ -24,7 +24,9 @@ log() { printf '[bootstrap_ansible] %s\n' "$*"; }
 
 # 1. CT with the repo mounted read-only (bind mounts are root@pam only).
 if [[ ! -e "/etc/pve/lxc/$CTID.conf" ]]; then
-  "$REPO_ROOT/infra/proxmox/create_ct.sh" "$CTID" ansible-01 1024 8 --no-start
+  # Public resolver: dns-01 may not be configured yet (Ansible needs this CT).
+  # The common role then points it to dns-01.
+  "$REPO_ROOT/infra/proxmox/create_ct.sh" "$CTID" ansible-01 1024 8 --no-start --nameserver 1.1.1.1
 fi
 if ! pct config "$CTID" | grep -q "^mp0: $REPO_ROOT,mp=$MOUNT_POINT"; then
   pct set "$CTID" --mp0 "$REPO_ROOT,mp=$MOUNT_POINT,ro=1"
