@@ -14,3 +14,6 @@ common_packages:
   - unattended-upgrades
 # Host-specific additions (e.g. the test tools of test-01).
 common_extra_packages: []
+# Journal retention (GDPR art. 5-1-e): 6 months, 200 MB at most per CT.
+common_journal_retention: 6month
+common_journal_max_use: 200M

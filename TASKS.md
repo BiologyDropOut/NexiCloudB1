@@ -195,18 +195,18 @@
 
 ## Phase 11 : RGPD et documentation (tag `phase-11-docs`)
 
-- [ ] **11.1 RGPD**
+- [x] **11.1 RGPD**
   - `docs/rgpd.md` : tableau de correspondance entre les articles (5, 25, 30, 32, 33…) et les mesures en place (chiffrement TLS, sauvegardes, contrôle d'accès, journalisation, rétention, minimisation).
   - **Acceptation** : chaque mesure citée renvoie à un fichier de configuration du repo.
 
-- [ ] **11.2 Architecture**
+- [x] **11.2 Architecture**
   - `docs/architecture.md` : schéma Mermaid complet (réseau, CT, flux), plus un export draw.io si possible.
 
-- [ ] **11.3 README final**
+- [x] **11.3 README final**
   - Présentation, prérequis, déploiement pas à pas, liste des services et URL, et commande de test globale.
   - **Acceptation** : un lecteur peut redéployer le PoC en suivant uniquement le README.
 
-- [ ] **11.4 Runbooks**
+- [x] **11.4 Runbooks**
   - Au minimum : bascule du load-balancer, perte du maître BDD (promotion de l'esclave), restauration d'une sauvegarde, ajout d'une boutique, ajout d'un backend.
 
 ---

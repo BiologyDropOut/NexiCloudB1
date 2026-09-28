@@ -3,7 +3,7 @@
 ## Architecture
 
 ```
-Internet / LAN ──► 192.168.1.222:80 (DNAT) ──► VIP 10.10.10.110 (VRRP)
+Internet / LAN ──► 192.168.1.222:443 (DNAT, :80 → 301) ──► VIP 10.10.10.110 (VRRP)
                                                 │
                            corp-lb-01 (MASTER, prio 150)  corp-lb-02 (BACKUP, prio 100)
                            HAProxy + Keepalived            HAProxy + Keepalived
@@ -37,7 +37,7 @@ pct exec 115 -- systemctl start keepalived     # la VIP revient sur corp-lb-01
 for c in 115 116; do pct exec $c -- ip -4 -br a show eth0; done          # qui porte la VIP ?
 pct exec 115 -- journalctl -u keepalived -n 20 --no-pager                  # transitions MASTER/BACKUP
 pct exec 115 -- haproxy -c -f /etc/haproxy/haproxy.cfg                     # syntaxe
-curl -s -u admin:<mdp> 'http://10.10.10.115:8404/;csv' | cut -d, -f1,2,18  # état des backends
+curl -s -u admin:<mdp> 'https://10.10.10.115:8404/;csv' | cut -d, -f1,2,18 # état des backends (CA interne)
 ```
 
 | Symptôme | Cause probable | Action |
@@ -62,4 +62,6 @@ infra/proxmox/ansible.sh ansible-playbook playbooks/scale_corporate.yml -e scale
 
 - Le CT est créé par `ansible-01` avec le token `agent@pve!nexicloud` (secret dans le vault, TLS vérifié avec `playbooks/files/pve-root-ca.pem`).
 - HAProxy est rechargé **un LB à la fois** (`serial: 1`) avec `expose-fd listeners` : les sockets d'écoute sont transmis au nouveau processus, donc aucune connexion n'est refusée. Mesure : 555/555 HTTP 200 pendant 6 rechargements, et 583/583 pendant une réinscription réelle de `corp-web-04`.
-- Choisir un CTID libre dans la plage 110-119 et l'ajouter à `docs/ip-plan.md` et à `ansible/group_vars/dns.yml`.
+- Choisir un CTID libre dans la plage 110-119 et l'ajouter à `docs/ip-plan.md`, à `ansible/group_vars/dns.yml` et à `infra/proxmox/cts.list` (sinon `make deploy` ne le recréerait pas après une reconstruction).
+- Aucun certificat à changer : le TLS est terminé sur les load-balancers.
+- Vérifier : `tests/phase-04.sh` (le nouveau backend doit apparaître dans la répartition), puis relancer `infra/proxmox/ansible.sh ansible-playbook playbooks/monitoring.yml`, qui ajoute sa collecte `node_exporter` et sa sonde blackbox (générées à partir de l'inventaire), et vérifier dans Grafana que la cible est UP.

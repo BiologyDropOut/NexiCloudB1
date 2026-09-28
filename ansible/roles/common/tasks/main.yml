@@ -20,6 +20,9 @@
 - name: Postfix banner
   ansible.builtin.import_tasks: postfix.yml
 
+- name: Journal retention (GDPR)
+  ansible.builtin.import_tasks: journald.yml
+
 - name: Automatic security updates
   ansible.builtin.import_tasks: unattended_upgrades.yml
 
