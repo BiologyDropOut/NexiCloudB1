@@ -83,6 +83,7 @@ infra/proxmox/ansible.sh ansible-playbook playbooks/site.yml   # ré-appliquer l
 infra/proxmox/ansible.sh ansible-playbook playbooks/site.yml --limit shop_web
 make lint                                                       # mêmes contrôles que la CI
 make audit                                                      # lynis sur tous les CT
+make dossier                                                    # dossier technique complet en PDF (doc, correctifs, commandes, historique, code)
 ```
 
 Pour contribuer : `pre-commit install` (gitleaks, shellcheck, yamllint, hadolint), puis des commits au format *Conventional Commits*.
