@@ -1,7 +1,7 @@
 ---
 # Inbound filtering of the sensitive CTs (task 10.4).
 - name: Firewall of the sensitive CTs
-  hosts: monitoring:shop_db:git-01
+  hosts: monitoring:shop_db:git-01:passbolt:stress
   become: true
   roles:
     - firewall

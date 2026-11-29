@@ -1,15 +1,20 @@
 ---
+# lock_timeout: after a long shutdown, unattended-upgrades holds the dpkg lock
+# on every CT at boot (seen on 2026-11-29): wait for it instead of failing.
 - name: Refresh the APT cache (at most hourly)
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
+    lock_timeout: 1200
   changed_when: false
 
 - name: Apply pending updates
   ansible.builtin.apt:
     upgrade: safe
+    lock_timeout: 1200
 
 - name: Install base packages
   ansible.builtin.apt:
     name: "{{ common_packages + common_extra_packages }}"
     state: present
+    lock_timeout: 1200

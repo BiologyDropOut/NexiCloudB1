@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Helper of the stress bench (phase 14).
+#   stress.sh compose <args>   docker compose of the project
+#   stress.sh workers          list the worker containers
+#   stress.sh reset            remove every worker (the console recreates the minimum)
+set -euo pipefail
+cd "{{ stress_bench_dir }}"
+case "${1:-}" in
+  compose) shift; exec docker compose --env-file .env "$@" ;;
+  workers) exec docker ps -a --filter label=nexicloud.stress=worker --format '{{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}' ;;
+  reset) docker ps -aq --filter label=nexicloud.stress=worker | xargs -r docker rm -f ;;
+  *) echo "usage: $0 compose <args> | workers | reset" >&2; exit 2 ;;
+esac

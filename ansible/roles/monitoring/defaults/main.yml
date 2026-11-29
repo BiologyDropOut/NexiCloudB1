@@ -15,6 +15,8 @@ monitoring_http_probes:
   - https://git.nexicloud.sio/api/healthz
   - https://staging.nexicloud.sio/
   - https://monitor.nexicloud.sio/api/health
+  - https://passbolt.nexicloud.sio/healthcheck/status.json
+  - https://stress.nexicloud.sio/healthz
 monitoring_backend_probe_path: /health
 # CLAUDE.md: stop when the node's free RAM drops under 15 %.
 monitoring_host_memory_min_ratio: 0.15

@@ -1,0 +1,16 @@
+---
+# Passbolt CE (task 13.1): official non-root image, pinned by digest (the
+# Passbolt Debian repository has no Debian 13 build). TLS ends on HAProxy.
+passbolt_dir: /opt/passbolt
+passbolt_image: passbolt/passbolt:5.18.0-3-ce-non-root@sha256:d52df134903c91008c17248ef4639e54de664d7ed84e0f2e581435f01f26b34a
+passbolt_db_image: mariadb:11.8@sha256:73c35e8483b56390cc98f8d6d9840244bd03c929aea7109490641b9389a18088
+passbolt_url: https://passbolt.nexicloud.sio
+# Published HTTP port of the container (non-root image: 8080), reached by HAProxy only.
+passbolt_port: 8080
+passbolt_db_password: "{{ vault_passbolt_db_password }}"
+# HAProxy sets X-Forwarded-Proto/For: only the load-balancers are trusted.
+# 127.0.0.1: the container healthcheck (plain HTTP, forced SSL).
+passbolt_trusted_proxies: "{{ ['127.0.0.1'] + groups['corp_lb'] | map('extract', hostvars, 'ansible_host') | list }}"
+# Daily logical backup inside the CT (copied by vzdump with the CT).
+passbolt_backup_dir: /var/backups/passbolt
+passbolt_backup_keep_days: 7

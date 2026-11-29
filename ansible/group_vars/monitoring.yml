@@ -4,6 +4,6 @@
 # the host (tests): a compromised CT can no longer silence the alerts.
 firewall_rules:
   - {port: 3000, from: "{{ firewall_lb_sources }}", comment: "Grafana: through HAProxy only (IP restriction)"}
-  - {port: 9090, from: ["10.10.10.1"], comment: "Prometheus API: the host (tests)"}
+  - {port: 9090, from: ["10.10.10.1", "10.10.10.142"], comment: "Prometheus API: the host (tests), the stress console (autoscaler)"}
   - {port: 9093, from: ["10.10.10.1"], comment: "Alertmanager API: the host (tests)"}
   - {port: 9100, from: ["{{ ansible_host }}"], comment: "node_exporter scraped by the local Prometheus"}

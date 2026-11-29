@@ -1,0 +1,57 @@
+# {{ ansible_managed }}
+# Passbolt CE + MariaDB. Secrets come from .env (mode 0600, from the vault).
+services:
+  db:
+    image: {{ passbolt_db_image }}
+    restart: unless-stopped
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "true"
+      MARIADB_DATABASE: passbolt
+      MARIADB_USER: passbolt
+      MARIADB_PASSWORD: ${PASSBOLT_DB_PASSWORD}
+    volumes:
+      - database_volume:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      retries: 30
+
+  passbolt:
+    image: {{ passbolt_image }}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_FULL_BASE_URL: {{ passbolt_url }}
+      DATASOURCES_DEFAULT_HOST: db
+      DATASOURCES_DEFAULT_USERNAME: passbolt
+      DATASOURCES_DEFAULT_PASSWORD: ${PASSBOLT_DB_PASSWORD}
+      DATASOURCES_DEFAULT_DATABASE: passbolt
+      # TLS is terminated by HAProxy: trust its X-Forwarded-* headers only.
+      PASSBOLT_SECURITY_PROXIES_ACTIVE: "true"
+      PASSBOLT_SECURITY_PROXIES_TRUSTED_PROXIES: "{{ passbolt_trusted_proxies | join(',') }}"
+      PASSBOLT_REGISTRATION_PUBLIC: "false"
+      PASSBOLT_SSL_FORCE: "true"
+      PASSBOLT_KEY_NAME: NexiCloud Passbolt
+      PASSBOLT_KEY_EMAIL: passbolt@nexicloud.sio
+      PASSBOLT_SECURITY_SMTP_SETTINGS_ENDPOINTS_DISABLED: "true"
+      # No SMTP server in the PoC: registration links are handed over directly.
+      EMAIL_DEFAULT_FROM: passbolt@nexicloud.sio
+      EMAIL_TRANSPORT_DEFAULT_HOST: localhost
+      EMAIL_TRANSPORT_DEFAULT_PORT: "25"
+    volumes:
+      - gpg_volume:/etc/passbolt/gpg
+      - jwt_volume:/etc/passbolt/jwt
+    command: ["/usr/bin/wait-for.sh", "-t", "0", "db:3306", "--", "/docker-entrypoint.sh"]
+    ports:
+      - "{{ passbolt_port }}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null -H 'X-Forwarded-Proto: https' http://localhost:8080/healthcheck/status.json"]
+      interval: 15s
+      retries: 40
+
+volumes:
+  database_volume:
+  gpg_volume:
+  jwt_volume:

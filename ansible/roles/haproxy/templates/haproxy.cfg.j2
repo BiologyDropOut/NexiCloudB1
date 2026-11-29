@@ -113,7 +113,7 @@ listen git_ssh
 # {{ svc.host }}: home LAN and internal network only (see frontend).
 backend be_{{ name }}
     option httpchk
-    http-check send meth GET uri {{ svc.check }} hdr Host {{ svc.host }}
+    http-check send meth GET uri {{ svc.check }} hdr Host {{ svc.host }} hdr X-Forwarded-Proto https
     http-check expect status 200
     timeout server 60s
     server {{ svc.server }} {{ hostvars[svc.server].ansible_host }}:{{ svc.port }} check inter 2s

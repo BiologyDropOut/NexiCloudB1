@@ -6,6 +6,7 @@
 # ctid  hostname        ram_mb  disk_gb  create_ct.sh options
 101     dns-01          256     4        --nameserver 1.1.1.1
 100     test-01         512     8
+103     passbolt-01     1536    8        --cores 2 --features nesting=1,keyctl=1
 111     corp-web-01     256     4
 112     corp-web-02     256     4
 113     corp-web-03     256     4
@@ -20,3 +21,4 @@
 132     ci-01           1024    10       --cores 2
 133     staging-01      2048    16       --cores 2 --features nesting=1,keyctl=1
 141     monitor-01      1536    16       --cores 2
+142     stress-01       1536    8        --cores 3 --features nesting=1,keyctl=1

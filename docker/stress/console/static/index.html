@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banc de stress NexiCloud</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --border: #e2e2e2;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --good: #0aac23; --warn: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+  --accent: #257de0; --accent-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: #2a2a2a;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --accent: #338ced;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: #2a2a2a;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --accent: #338ced;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); background: var(--surface); }
+header h1 { font-size: 18px; margin: 0; }
+header small { color: var(--ink-2); display: block; font-size: 12px; }
+main { padding: 16px 20px 40px; display: grid; gap: 16px; max-width: 1500px; margin: 0 auto; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; color: var(--ink-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); flex: none; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin: 0 0 10px; font-weight: 600; }
+.row { display: grid; gap: 16px; }
+.controls { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+label { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
+input, select { font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%; }
+.buttons { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+button { font: inherit; border-radius: 6px; padding: 7px 14px; border: 1px solid var(--border); background: var(--page); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.progress { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; flex: 1; min-width: 120px; }
+.progress > div { height: 100%; width: 0; background: var(--s1); transition: width .9s linear; }
+.hint { color: var(--ink-2); font-size: 12px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.kpi .v { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 13px; color: var(--ink-2); font-weight: 400; margin-left: 3px; }
+.kpi .l { font-size: 12px; color: var(--ink-2); }
+.grid-ct { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ct { border: 1px solid var(--border); border-left: 4px solid var(--neutral); border-radius: 8px; padding: 10px 12px; background: var(--page); animation: pop .35s ease-out; transition: opacity .6s, border-color .3s; }
+.ct.gone { opacity: 0; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+.ct .n { font-weight: 600; font-family: ui-monospace, monospace; font-size: 13px; }
+.ct .st { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; margin: 4px 0 8px; }
+.ct .m { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--ink-2); }
+.bar { height: 5px; background: var(--grid); border-radius: 3px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--s1); transition: width .8s; }
+.num { font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
+.empty { color: var(--ink-2); padding: 20px; text-align: center; }
+.charts { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.chart { position: relative; }
+.chart svg { width: 100%; height: 200px; display: block; overflow: visible; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 5px; }
+.legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px) !important; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.15); display: none; white-space: nowrap; z-index: 2; }
+.axis text { fill: var(--ink-2); font-size: 11px; }
+.axis line { stroke: var(--grid); }
+.log { max-height: 280px; overflow: auto; font-size: 12px; font-family: ui-monospace, monospace; }
+.log div { padding: 3px 0; border-bottom: 1px solid var(--grid); display: grid; grid-template-columns: 70px 16px 1fr; gap: 8px; }
+.log time { color: var(--ink-2); }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 12px; margin-top: 8px; }
+table { border-collapse: collapse; font-size: 12px; width: 100%; }
+td, th { border-bottom: 1px solid var(--grid); padding: 3px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; }
+.err { color: var(--critical); font-size: 12px; min-height: 1em; }
+@media (max-width: 520px) { header, main { padding-left: 16px; padding-right: 16px; } .charts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Banc de stress NexiCloud</h1><small>stress-01 · workers Docker autoscalés derrière Traefik · mesures Prometheus (monitor-01)</small></div>
+  <div class="pills">
+    <span class="pill" id="p-live"><span class="dot"></span>connexion…</span>
+    <span class="pill" id="p-prom"><span class="dot"></span>Prometheus</span>
+    <span class="pill" id="p-host"><span class="dot"></span>RAM du node</span>
+    <button id="theme" title="Changer de thème" style="padding:3px 10px;font-size:12px">◐</button>
+  </div>
+</header>
+<main>
+  <section class="row controls">
+    <div class="card">
+      <h2>Test de charge</h2>
+      <div class="form">
+        <label>Profil
+          <select id="f-profile">
+            <option value="rampe">Rampe (montée puis palier)</option>
+            <option value="palier">Palier constant</option>
+            <option value="pic">Pic (×5 au milieu)</option>
+            <option value="vagues">Vagues (3 cycles)</option>
+          </select></label>
+        <label>Débit max (req/s)<input id="f-rps" type="number" min="1" value="60"></label>
+        <label>Durée (s)<input id="f-duration" type="number" min="10" value="180"></label>
+        <label>CPU par requête (ms)<input id="f-work" type="number" min="0" max="200" value="20"></label>
+      </div>
+      <div class="buttons">
+        <button class="primary" id="b-start">Lancer</button>
+        <button id="b-stop">Arrêter</button>
+        <div class="progress" aria-label="avancement du test"><div id="prog"></div></div>
+        <span class="hint" id="load-txt">aucun test</span>
+      </div>
+      <div class="err" id="load-err"></div>
+    </div>
+    <div class="card">
+      <h2>Autoscaler</h2>
+      <div class="buttons" style="margin:0 0 10px">
+        <div class="seg" role="group" aria-label="mode">
+          <button id="m-auto" aria-pressed="true">Automatique</button>
+          <button id="m-manuel" aria-pressed="false">Manuel</button>
+        </div>
+        <span class="hint" id="scaler-txt"></span>
+      </div>
+      <div class="form" id="auto-form">
+        <label>Réplicas min<input id="s-min" type="number" min="0"></label>
+        <label>Réplicas max<input id="s-max" type="number" min="1"></label>
+        <label>Cible req/s par réplica<input id="s-target" type="number" min="1"></label>
+        <label>Délai avant réduction (s)<input id="s-cooldown" type="number" min="5"></label>
+      </div>
+      <div class="form" id="manual-form" hidden>
+        <label>Réplicas<input id="s-replicas" type="number" min="0"></label>
+      </div>
+      <div class="buttons"><button class="primary" id="b-scaler">Appliquer</button><span class="hint" id="caps"></span></div>
+      <div class="err" id="scaler-err"></div>
+    </div>
+  </section>
+
+  <section class="row kpis" aria-label="indicateurs">
+    <div class="card kpi"><div class="l">Débit reçu (Prometheus)</div><div class="v" id="k-rps">–</div></div>
+    <div class="card kpi"><div class="l">Latence p95 (Traefik)</div><div class="v" id="k-p95">–</div></div>
+    <div class="card kpi"><div class="l">Erreurs (non-2xx)</div><div class="v" id="k-err">–</div></div>
+    <div class="card kpi"><div class="l">Réplicas prêts / voulus</div><div class="v" id="k-rep">–</div></div>
+    <div class="card kpi"><div class="l">CPU de stress-01</div><div class="v" id="k-cpu">–</div></div>
+    <div class="card kpi"><div class="l">Réponses OK (client, 5 s)</div><div class="v" id="k-ok">–</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Conteneurs workers <span id="ct-count" style="text-transform:none"></span></h2>
+    <div class="grid-ct" id="cts"><div class="empty">aucun conteneur</div></div>
+  </section>
+
+  <section class="row charts">
+    <div class="card chart" id="c-rps"></div>
+    <div class="card chart" id="c-rep"></div>
+    <div class="card chart" id="c-lat"></div>
+    <div class="card chart" id="c-cpu"></div>
+  </section>
+
+  <section class="row controls">
+    <div class="card"><h2>Événements</h2><div class="log" id="log"></div></div>
+    <div class="card"><h2>Comment lire ce banc</h2>
+      <p class="hint" style="font-size:13px">Le générateur envoie des requêtes <code>/work</code> qui consomment chacune du CPU. Traefik les répartit sur les conteneurs <em>prêts</em>.
+      Toutes les 4 s, l'autoscaler lit dans Prometheus le débit reçu par Traefik et vise <code>débit ÷ cible par réplica</code> réplicas.
+      Il ajoute des conteneurs tout de suite. Il n'en retire qu'après le délai de réduction : on vide d'abord le conteneur (SIGTERM, healthcheck en échec), puis on le supprime.</p>
+      <p class="hint" style="font-size:13px">Chaque réplica est limité à 0,25 CPU : au-delà de la capacité, la latence monte, puis chaque worker refuse ce qui dépasse 16 requêtes simultanées (503).
+      La charge s'arrête toute seule si la RAM disponible du node passe sous 15 %.</p>
+      <details><summary>Tableau des 20 dernières mesures</summary><div id="table"></div></details>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? "–" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: d, minimumFractionDigits: d });
+const hhmmss = (t) => new Date(t * 1000).toLocaleTimeString("fr-FR");
+const STATES = {
+  demarrage: { label: "démarrage", color: "var(--warn)", icon: "◔" },
+  pret: { label: "prêt", color: "var(--good)", icon: "●" },
+  malade: { label: "healthcheck KO", color: "var(--critical)", icon: "✕" },
+  drain: { label: "drain puis suppression", color: "var(--serious)", icon: "◑" },
+  exited: { label: "arrêté", color: "var(--neutral)", icon: "○" },
+  created: { label: "créé", color: "var(--neutral)", icon: "○" },
+};
+const EV_ICON = { scale_up: "▲", scale_down: "▼", pret: "●", start: "◔", stop: "◑", destroy: "✕", erreur: "!", garde: "!", charge: "»", reglage: "⚙", drain: "◑", demarrage: "·" };
+let history = [], lastEventT = 0, formInit = false, scalerMode = "auto";
+
+// ---------------------------------------------------------------- charts
+// One y-axis per chart; series: {key, label, color, dash, step}
+function lineChart(el, title, series, opts = {}) {
+  el.innerHTML = `<h2>${title}</h2><div class="legend">${series.length > 1 ? series.map(s => `<span><i class="${s.dash ? "dash" : ""}" style="background:${s.color};color:${s.color}"></i>${s.label}</span>`).join("") : ""}</div><svg></svg><div class="tip"></div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip");
+  const state = { el, svg, tip, series, opts, hover: null };
+  svg.addEventListener("pointermove", (e) => { state.hover = e; drawChart(state); });
+  svg.addEventListener("pointerleave", () => { state.hover = null; drawChart(state); });
+  return state;
+}
+function niceMax(v) { if (!(v > 0)) return 1; const p = 10 ** Math.floor(Math.log10(v)); for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p; return 10 * p; }
+function drawChart(c) {
+  const W = c.svg.clientWidth || 400, H = 200, L = 44, R = 70, T = 8, B = 22;
+  const data = history;
+  const NS = "http://www.w3.org/2000/svg";
+  if (!data.length) { c.svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--ink-2)" font-size="12">en attente de mesures…</text>`; return; }
+  const t0 = data[0].t, t1 = Math.max(data[data.length - 1].t, t0 + 60);
+  let ymax = c.opts.max || 0;
+  if (!c.opts.max) for (const d of data) for (const s of c.series) if (d[s.key] != null) ymax = Math.max(ymax, d[s.key]);
+  ymax = niceMax(ymax * 1.1);
+  const x = (t) => L + (t - t0) / (t1 - t0) * (W - L - R), y = (v) => T + (1 - v / ymax) * (H - T - B);
+  let out = `<g class="axis">`;
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; out += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, v < 10 && ymax <= 5 ? 1 : 0)}</text>`; }
+  const span = t1 - t0, stepT = span > 400 ? 120 : span > 200 ? 60 : 30;
+  for (let t = Math.ceil(t0 / stepT) * stepT; t <= t1; t += stepT) out += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</text>`;
+  out += `</g>`;
+  for (const s of c.series) {
+    let d = "", pen = false, prev = null;
+    for (const p of data) {
+      const v = p[s.key];
+      if (v == null) { pen = false; continue; }
+      if (s.step && pen && prev != null) d += `H${x(p.t).toFixed(1)}V${y(v).toFixed(1)}`;
+      else d += `${pen ? "L" : "M"}${x(p.t).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true; prev = v;
+    }
+    out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
+    const lastP = [...data].reverse().find(p => p[s.key] != null);
+    if (lastP && c.series.length > 1) out += `<text x="${x(lastP.t) + 6}" y="${y(lastP[s.key]) + 4}" font-size="11" fill="var(--ink-2)">${s.short || s.label}</text>`;
+  }
+  if (c.hover) {
+    const r = c.svg.getBoundingClientRect(), px = c.hover.clientX - r.left;
+    const tt = t0 + (px - L) / (W - L - R) * (t1 - t0);
+    let best = data[0]; for (const p of data) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
+    const bx = x(best.t);
+    out += `<line x1="${bx}" x2="${bx}" y1="${T}" y2="${H - B}" stroke="var(--ink-2)" stroke-width="1"/>`;
+    for (const s of c.series) if (best[s.key] != null) out += `<circle cx="${bx}" cy="${y(best[s.key])}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    c.tip.innerHTML = `<b>${hhmmss(best.t)}</b><br>` + c.series.map(s => `<span style="color:${s.color}">━</span> ${s.label} : <b>${fmt(best[s.key], c.opts.dec || 0)}</b>${c.opts.unit || ""}`).join("<br>");
+    c.tip.style.display = "block";
+    const tw = c.tip.offsetWidth; c.tip.style.left = Math.min(Math.max(bx + 12, 0), W - tw) + "px"; c.tip.style.top = "60px";
+  } else c.tip.style.display = "none";
+  c.svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  c.svg.innerHTML = out;
+}
+const charts = [
+  lineChart($("c-rps"), "Débit (req/s)", [
+    { key: "target", label: "cible du générateur", short: "cible", color: "var(--s2)", dash: true },
+    { key: "rps", label: "reçu par Traefik", short: "reçu", color: "var(--s1)" },
+    { key: "ok_rps", label: "réussi (2xx)", short: "2xx", color: "var(--s3)" }], { unit: " req/s" }),
+  lineChart($("c-rep"), "Réplicas", [
+    { key: "desired", label: "voulus par l'autoscaler", short: "voulus", color: "var(--s2)", dash: true, step: true },
+    { key: "ready", label: "prêts dans Traefik", short: "prêts", color: "var(--s1)", step: true }], { dec: 0 }),
+  lineChart($("c-lat"), "Latence p95 (ms)", [
+    { key: "client_p95_ms", label: "vue du générateur", short: "client", color: "var(--s2)", dash: true },
+    { key: "p95_ms", label: "Traefik (Prometheus)", short: "Traefik", color: "var(--s1)" }], { unit: " ms" }),
+  lineChart($("c-cpu"), "CPU du CT stress-01 (%) · node_exporter", [
+    { key: "ct_cpu", label: "CPU", color: "var(--s1)" }], { unit: " %", max: 100 }),
+];
+const redraw = () => charts.forEach(drawChart);
+window.addEventListener("resize", redraw);
+
+// ---------------------------------------------------------------- containers
+const cards = new Map();
+function renderContainers(list, perWorker) {
+  const box = $("cts"), ids = new Set(list.map(c => c.id));
+  if (!list.length && !cards.size) box.innerHTML = `<div class="empty">aucun conteneur</div>`;
+  else box.querySelector(".empty")?.remove();
+  for (const [id, el] of cards) if (!ids.has(id) && !el.classList.contains("gone")) {
+    el.classList.add("gone"); el.querySelector(".st").innerHTML = `<span>✕</span> supprimé`; el.style.borderLeftColor = "var(--neutral)";
+    setTimeout(() => { el.remove(); cards.delete(id); }, 700);
+  }
+  for (const c of list) {
+    let el = cards.get(c.id);
+    if (!el || el.classList.contains("gone")) { el = document.createElement("div"); el.className = "ct"; box.appendChild(el); cards.set(c.id, el); }
+    const s = STATES[c.state] || STATES.exited, rps = perWorker[c.id] || 0, age = Math.max(0, Date.now() / 1000 - c.created);
+    el.style.borderLeftColor = s.color;
+    el.innerHTML = `<div class="n" title="${c.name}">${c.name.replace("stress-worker-", "worker-")}</div>
+      <div class="st"><span style="color:${s.color}">${s.icon}</span>${s.label} · ${age < 90 ? fmt(age) + " s" : fmt(age / 60) + " min"}</div>
+      <div class="m"><span>CPU</span><div class="bar"><div style="width:${Math.min(100, (c.cpu || 0) / 25 * 100)}%"></div></div><span class="num">${fmt(c.cpu, 0)} %</span>
+      <span>RAM</span><div class="bar"><div style="width:${Math.min(100, (c.mem_mb || 0) / 64 * 100)}%"></div></div><span class="num">${fmt(c.mem_mb, 0)} Mo</span>
+      <span>Débit</span><span></span><span class="num">${fmt(rps, 1)} req/s</span></div>`;
+  }
+  $("ct-count").textContent = `· ${list.length} (limite 0,25 CPU et 64 Mo chacun)`;
+}
+
+// ---------------------------------------------------------------- state
+function pill(id, color, text) { const p = $(id); p.querySelector(".dot").style.background = color; p.lastChild.textContent = text; }
+function render(st) {
+  const p = st.prom, l = st.load, sc = st.scaler, cl = st.client;
+  pill("p-prom", p.ok ? "var(--good)" : "var(--critical)", p.ok ? "Prometheus OK" : "Prometheus injoignable");
+  const avail = p.host_mem_avail;
+  pill("p-host", avail == null ? "var(--neutral)" : avail < st.caps.host_mem_min ? "var(--critical)" : avail < 0.25 ? "var(--warn)" : "var(--good)",
+       `RAM dispo. du node ${avail == null ? "?" : fmt(avail * 100) + " %"}`);
+  $("k-rps").innerHTML = `${fmt(p.rps, 1)}<small>req/s</small>`;
+  $("k-p95").innerHTML = `${fmt(p.p95_ms)}<small>ms</small>`;
+  $("k-err").innerHTML = `${fmt(p.err_rps, 1)}<small>req/s</small>`;
+  const ready = st.containers.filter(c => c.state === "pret").length;
+  $("k-rep").innerHTML = `${ready}<small>/ ${sc.desired}</small>`;
+  $("k-cpu").innerHTML = `${fmt(p.ct_cpu)}<small>%</small>`;
+  $("k-ok").innerHTML = cl.ok_ratio == null ? "–" : `${fmt(cl.ok_ratio * 100, 1)}<small>%</small>`;
+  renderContainers(st.containers, st.per_worker_rps);
+
+  // load
+  $("b-start").textContent = l.running ? "Relancer" : "Lancer";
+  $("b-stop").disabled = !l.running;
+  const tot = l.totals || {};
+  if (l.running) {
+    $("prog").style.width = `${Math.min(100, l.elapsed / l.params.duration * 100)}%`;
+    $("load-txt").textContent = `${l.params.profile} · ${fmt(l.elapsed)} / ${l.params.duration} s · cible ${fmt(l.target)} req/s · ${l.inflight} en vol`;
+  } else {
+    $("prog").style.width = "0";
+    $("load-txt").textContent = l.stop_reason ? `dernier test ${l.stop_reason} · ${fmt(tot.envoyees || 0)} envoyées, ${fmt(tot.ok || 0)} OK` : "aucun test";
+  }
+  // scaler
+  scalerMode = sc.mode;
+  $("m-auto").setAttribute("aria-pressed", sc.mode === "auto"); $("m-manuel").setAttribute("aria-pressed", sc.mode === "manuel");
+  $("auto-form").hidden = sc.mode !== "auto"; $("manual-form").hidden = sc.mode !== "manuel";
+  let wait = "";
+  if (sc.below_since) wait = ` · réduction dans ${fmt(Math.max(0, sc.cooldown - (st.t - sc.below_since)))} s`;
+  $("scaler-txt").textContent = `voulus : ${sc.desired}${wait}${sc.last_action ? " · dernière action " + sc.last_action : ""}`;
+  $("caps").textContent = `limites : ${st.caps.replicas} réplicas, ${st.caps.rps} req/s, ${st.caps.duration} s`;
+  if (!formInit) {
+    formInit = true;
+    $("s-min").value = sc.min; $("s-max").value = sc.max; $("s-target").value = sc.target_rps; $("s-cooldown").value = sc.cooldown; $("s-replicas").value = sc.replicas;
+    $("f-profile").value = l.params.profile; $("f-rps").value = l.params.rps; $("f-duration").value = l.params.duration; $("f-work").value = l.params.work_ms;
+  }
+  // events
+  const log = $("log");
+  for (const e of st.events) if (e.t > lastEventT) {
+    lastEventT = e.t;
+    const d = document.createElement("div");
+    d.innerHTML = `<time>${hhmmss(e.t)}</time><span>${EV_ICON[e.kind] || "·"}</span><span></span>`;
+    d.lastChild.textContent = e.text;
+    log.prepend(d);
+    while (log.children.length > 150) log.lastChild.remove();
+  }
+  // history
+  if (st.last && (!history.length || st.last.t > history[history.length - 1].t)) { history.push(st.last); if (history.length > 300) history.shift(); redraw(); renderTable(); }
+}
+function renderTable() {
+  const rows = history.slice(-20).reverse();
+  $("table").innerHTML = `<table><tr><th>heure</th><th>cible</th><th>reçu</th><th>2xx</th><th>p95 ms</th><th>erreurs/s</th><th>prêts</th><th>voulus</th><th>CPU %</th></tr>` +
+    rows.map(r => `<tr><td>${hhmmss(r.t)}</td><td>${fmt(r.target)}</td><td>${fmt(r.rps, 1)}</td><td>${fmt(r.ok_rps, 1)}</td><td>${fmt(r.p95_ms)}</td><td>${fmt(r.err_rps, 1)}</td><td>${r.ready}</td><td>${r.desired}</td><td>${fmt(r.ct_cpu)}</td></tr>`).join("") + `</table>`;
+}
+
+async function post(url, body, errEl) {
+  $(errEl).textContent = "";
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $(errEl).textContent = j.error || `erreur ${r.status}`; return; }
+    render(j);
+  } catch (e) { $(errEl).textContent = String(e); }
+}
+$("b-start").onclick = () => post("api/load", { profile: $("f-profile").value, rps: +$("f-rps").value, duration: +$("f-duration").value, work_ms: +$("f-work").value }, "load-err");
+$("b-stop").onclick = () => post("api/load/stop", {}, "load-err");
+$("m-auto").onclick = () => post("api/scaler", { mode: "auto" }, "scaler-err");
+$("m-manuel").onclick = () => post("api/scaler", { mode: "manuel", replicas: +$("s-replicas").value }, "scaler-err");
+$("b-scaler").onclick = () => post("api/scaler", scalerMode === "auto"
+  ? { min: +$("s-min").value, max: +$("s-max").value, target_rps: +$("s-target").value, cooldown: +$("s-cooldown").value }
+  : { replicas: +$("s-replicas").value }, "scaler-err");
+$("theme").onclick = () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  document.documentElement.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("stress-theme", document.documentElement.dataset.theme); } catch (e) { /* private mode */ }
+};
+try { const t = localStorage.getItem("stress-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* private mode */ }
+
+// initial state with history, then the live stream
+fetch("api/state").then(r => r.json()).then(st => { history = st.history || []; render(st); redraw(); renderTable(); }).catch(() => {});
+function connect() {
+  const es = new EventSource("api/stream");
+  es.onopen = () => pill("p-live", "var(--good)", "temps réel");
+  es.onmessage = (m) => render(JSON.parse(m.data));
+  es.onerror = () => { pill("p-live", "var(--critical)", "reconnexion…"); };
+}
+connect();
+</script>
+</body>
+</html>

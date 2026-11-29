@@ -29,6 +29,16 @@ haproxy_restricted_services:
     server: monitor-01
     port: 3000
     check: /api/health
+  passbolt:
+    host: passbolt.nexicloud.sio
+    server: passbolt-01
+    port: 8080
+    check: /healthcheck/status.json
+  stress:
+    host: stress.nexicloud.sio
+    server: stress-01
+    port: 8000
+    check: /healthz
 haproxy_metrics_port: 8405
 # TLS (task 10.1): certificate issued by the internal CA on the controller,
 # private key generated on each load-balancer (it never leaves it).
@@ -41,6 +51,8 @@ haproxy_tls_names:
   - git.nexicloud.sio
   - staging.nexicloud.sio
   - monitor.nexicloud.sio
+  - passbolt.nexicloud.sio
+  - stress.nexicloud.sio
   - corp-vip.nexicloud.sio
 # VIP, host address (port forwards) and the load-balancer's own address (stats).
 haproxy_tls_ips: ["10.10.10.110", "192.168.1.222", "{{ ansible_host }}"]

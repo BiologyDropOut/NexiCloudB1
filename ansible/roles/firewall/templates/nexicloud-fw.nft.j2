@@ -17,4 +17,16 @@ table inet nexicloud_fw {
         # Dropped packets are counted (nft list table inet nexicloud_fw).
         counter drop
     }
+{% if firewall_forward_rules %}
+
+    # Ports published by Docker are DNATed to a container: they go through the
+    # forward hook, never through input. Only the listed sources may reach them.
+    chain forward {
+        type filter hook forward priority filter; policy accept;
+{% for r in firewall_forward_rules %}
+        # {{ r.comment }}
+        iifname "eth0" meta l4proto {{ r.proto | default('tcp') }} ct original proto-dst {{ r.port }} ip saddr != { {{ r.from | join(', ') }} } counter drop
+{% endfor %}
+    }
+{% endif %}
 }

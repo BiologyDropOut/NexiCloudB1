@@ -1,0 +1,25 @@
+---
+# Stress bench (phase 14): workers autoscaled by the console from the request
+# rate measured by Prometheus. Sources in docker/stress (images built here).
+stress_bench_dir: /opt/stress
+stress_bench_src: "{{ playbook_dir }}/../../docker/stress/"
+stress_bench_traefik_image: traefik:v3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28
+stress_bench_console_port: 8000
+stress_bench_metrics_port: 8082
+stress_bench_console_user: admin
+stress_bench_console_password: "{{ vault_stress_console_password }}"
+stress_bench_prometheus_url: "http://{{ hostvars['monitor-01'].ansible_host }}:9090"
+# Guards (hard caps enforced by the console, whatever the page sends).
+stress_bench_cap_replicas: 10
+stress_bench_cap_rps: 400
+stress_bench_cap_duration: 900
+stress_bench_worker_cpus: 0.25
+stress_bench_worker_memory_mb: 64
+# Image tags = hash of their sources: a change rebuilds, nothing else does.
+stress_bench_worker_tag: >-
+  {{ (lookup('file', stress_bench_src ~ 'worker/Dockerfile') ~ lookup('file', stress_bench_src ~ 'worker/worker.py'))
+     | hash('sha1') | truncate(12, True, '') }}
+stress_bench_console_tag: >-
+  {{ (lookup('file', stress_bench_src ~ 'console/Dockerfile') ~ lookup('file', stress_bench_src ~ 'console/requirements.txt')
+      ~ lookup('file', stress_bench_src ~ 'console/app.py') ~ lookup('file', stress_bench_src ~ 'console/static/index.html'))
+     | hash('sha1') | truncate(12, True, '') }}

@@ -1,0 +1,89 @@
+---
+- name: Stack directory
+  ansible.builtin.file:
+    path: "{{ passbolt_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ passbolt_dir }}/compose.yaml"
+    mode: "0640"
+
+- name: Secrets (.env, from the vault)
+  ansible.builtin.copy:
+    dest: "{{ passbolt_dir }}/.env"
+    content: "PASSBOLT_DB_PASSWORD={{ passbolt_db_password }}\n"
+    mode: "0600"
+  no_log: true
+
+- name: Helper script
+  ansible.builtin.template:
+    src: passbolt.sh.j2
+    dest: "{{ passbolt_dir }}/passbolt.sh"
+    mode: "0750"
+
+- name: Start the stack
+  ansible.builtin.command: ./passbolt.sh compose up -d --wait --quiet-pull
+  args:
+    chdir: "{{ passbolt_dir }}"
+  register: passbolt_up
+  changed_when: "'Recreate' in passbolt_up.stderr or 'Creat' in passbolt_up.stderr or 'Started' in passbolt_up.stderr"
+
+# The JWT key pair is created at the first start; then the directory must not
+# be writable by www-data any more (healthcheck [FAIL] otherwise).
+- name: JWT keys read-only
+  ansible.builtin.command: >-
+    ./passbolt.sh compose exec -T -u 0 passbolt sh -c
+    'if [ "$(stat -c %U:%a /etc/passbolt/jwt)" != root:550 ] || [ "$(stat -c %a /etc/passbolt/jwt/jwt.key)" != 440 ]; then
+       chown -R root:www-data /etc/passbolt/jwt && chmod 0550 /etc/passbolt/jwt &&
+       chmod 0440 /etc/passbolt/jwt/jwt.key /etc/passbolt/jwt/jwt.pem && echo fixed; fi'
+  args:
+    chdir: "{{ passbolt_dir }}"
+  register: passbolt_jwt
+  changed_when: "'fixed' in passbolt_jwt.stdout"
+
+- name: Passbolt healthcheck (no error)
+  ansible.builtin.command: ./passbolt.sh cake passbolt healthcheck
+  args:
+    chdir: "{{ passbolt_dir }}"
+  register: passbolt_health
+  changed_when: false
+  failed_when: passbolt_health.rc != 0 or '[FAIL]' in passbolt_health.stdout
+  # Only the failed checks in the report (the full output is ~150 lines).
+
+- name: Daily backup (database and server keys)
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: passbolt-backup.service
+      content: |
+        # Managed by Ansible (role passbolt)
+        [Unit]
+        Description=Passbolt backup (database dump and server GPG keys)
+        [Service]
+        Type=oneshot
+        ExecStart={{ passbolt_dir }}/passbolt.sh backup
+    - name: passbolt-backup.timer
+      content: |
+        # Managed by Ansible (role passbolt)
+        [Unit]
+        Description=Daily Passbolt backup, before the vzdump of the night
+        [Timer]
+        OnCalendar=*-*-* 00:40:00
+        Persistent=true
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: passbolt_units
+
+- name: Enable the backup timer
+  ansible.builtin.systemd_service:
+    name: passbolt-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: "{{ passbolt_units.changed }}"

@@ -10,8 +10,8 @@ source "$(dirname "$0")/lib.sh"
 MASTER=121 TMP=149 TMP_NAME=restore-tmp
 ROOT=/mnt/pve-backup
 DUMPS="$ROOT/nexicloud/mysql/dumps" BINLOGS="$ROOT/nexicloud/mysql/binlogs" FILES="$ROOT/nexicloud/files"
-CRITICAL=121,122,131
-STANDARD=101,102,111,112,113,114,115,116,123,124,132,133,141
+CRITICAL=103,121,122,131
+STANDARD=101,102,111,112,113,114,115,116,123,124,132,133,141,142
 PROM="http://10.10.10.141:9090/api/v1"
 DAY=$((26 * 3600))
 

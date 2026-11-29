@@ -1,0 +1,8 @@
+---
+# Password manager (phase 13).
+- name: Passbolt server
+  hosts: passbolt
+  become: true
+  roles:
+    - docker_host
+    - passbolt

@@ -220,3 +220,52 @@
 
 - [x] **12.2 Release**
   - `gh release create v1.0` avec un changelog généré à partir des commits.
+
+---
+
+## Phase 13 : Coffre de mots de passe Passbolt (tag `phase-13-passbolt`)
+
+Demande du client (2026-11-29) : une plateforme Passbolt où sont enregistrés tous les mots de passe du PoC, avec un suivi de l'avancement sur GitHub (milestone « Phase 13 : Passbolt », une issue par tâche).
+
+- [x] **13.1 Serveur Passbolt** (`passbolt-01`, CTID 103)
+  - Passbolt CE dans l'image Docker officielle épinglée, avec MariaDB, déployé par Ansible. Le dépôt Debian de Passbolt ne fournit pas de version propre à Debian 13.
+  - HTTPS sur `https://passbolt.nexicloud.sio` via HAProxy (certificat de la CA interne), **réservé au réseau maison et au réseau interne** (403 sinon). Aucun nouveau port exposé.
+  - Pare-feu nftables (rôle `firewall`), sauvegarde `vzdump` dans le job des CT critiques, et sonde blackbox.
+  - **Acceptation** (`tests/phase-13.sh`) : `healthcheck/status.json` répond 200 depuis `test-01`, le healthcheck Passbolt ne signale aucune erreur, 403 depuis un autre réseau, et `changed=0` à la 2ᵉ exécution.
+
+- [ ] **13.2 Comptes**
+  - Administrateur humain `paulrousseliere@orange.fr` : lien d'inscription remis directement (pas de SMTP). L'inscription se fait dans le navigateur, avec l'extension Passbolt (la clé privée est générée sur le poste).
+  - Compte technique `ansible@nexicloud.sio`, administrateur : sa clé GPG est générée sur `ansible-01` et ne le quitte pas. Sa phrase de passe est dans le vault.
+  - **Acceptation** : les deux comptes sont actifs, et le compte technique se connecte avec `go-passbolt-cli`.
+
+- [ ] **13.3 Import de tous les mots de passe**
+  - Playbook `passbolt_sync.yml` : tous les secrets du vault Ansible, le token API Proxmox et le mot de passe du vault, rangés dans un dossier « NexiCloud PoC » et partagés avec l'administrateur humain (propriétaire).
+  - **Acceptation** : chaque secret attendu existe une seule fois dans Passbolt, un secret déchiffré est identique à celui du vault, et une 2ᵉ exécution ne change rien.
+
+- [ ] **13.4 Documentation et non-régression**
+  - Runbook `docs/runbooks/passbolt.md` (accès, extension, sauvegarde et restauration, rotation d'un secret). Mise à jour du README, du plan d'adressage, de l'architecture et du document RGPD.
+  - **Acceptation** : `tests/run_all.sh` entièrement vert (phases 0 à 13). Issues GitHub fermées et milestone terminé.
+
+## Phase 14 : Banc de stress et autoscaling Docker (tag `phase-14-stress`)
+
+Demande du client (2026-11-29) : une page qui permet de stresser l'infrastructure, avec une vue en temps réel des conteneurs Docker créés puis supprimés selon les requêtes, en s'appuyant sur la supervision existante. Le suivi se fait sur GitHub (milestone « Phase 14 : Banc de stress », une issue par tâche).
+
+- [x] **14.1 Plateforme du banc** (`stress-01`, CTID 142)
+  - CT Docker. Traefik épinglé découvre les workers par label et expose ses métriques à Prometheus (scrape toutes les 5 s).
+  - La console web est réservée au réseau maison et au réseau interne, sur `https://stress.nexicloud.sio`, via HAProxy (403 sinon), avec authentification. Aucun nouveau port exposé.
+  - Pare-feu : la console n'est joignable que par HAProxy, les métriques que par `monitor-01`. Le CT est sauvegardé par `vzdump` (job standard) et surveillé par une sonde blackbox.
+  - **Acceptation** (`tests/phase-14.sh`) : la console est saine et joignable depuis `test-01` (TLS vérifié), elle répond 401 sans mot de passe et 403 depuis un autre réseau. Prometheus collecte Traefik. On obtient `changed=0` à la 2ᵉ exécution.
+
+- [x] **14.2 Autoscaling piloté par Prometheus**
+  - Toutes les 4 s, la console lit dans Prometheus le débit servi par Traefik et vise `ceil(débit / cible par réplica)` réplicas, entre un min et un max.
+  - Montée immédiate. Descente après un délai : drain (SIGTERM, healthcheck en échec, sortie de Traefik), puis suppression du conteneur.
+  - Garde-fous : plafonds de réplicas, de débit et de durée, et arrêt de la charge si la RAM disponible du node passe sous 15 %.
+  - **Acceptation** : sous charge, le nombre de réplicas augmente. Après la charge, il redescend au minimum. Il n'y a aucun conteneur orphelin.
+
+- [x] **14.3 Page temps réel**
+  - Profils de charge : palier, rampe, pic, vagues. Grille des conteneurs avec leur état (démarrage, prêt, drain, supprimé), leur CPU, leur RAM et leur débit. Courbes du débit, des réplicas, de la latence p95 et du CPU, avec un journal des événements Docker (flux SSE).
+  - **Acceptation** : le flux SSE émet l'état complet, avec les conteneurs, les mesures Prometheus et les événements.
+
+- [ ] **14.4 Documentation et non-régression**
+  - Runbook `docs/runbooks/banc-de-stress.md`. Mise à jour du README, du plan d'adressage, de l'architecture et du rapport de tests.
+  - **Acceptation** : `tests/run_all.sh` entièrement vert. Issues fermées et milestone terminé.

@@ -1,0 +1,8 @@
+---
+# Stress bench with autoscaled Docker workers (phase 14).
+- name: Stress bench
+  hosts: stress
+  become: true
+  roles:
+    - docker_host
+    - stress_bench

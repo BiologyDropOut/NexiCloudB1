@@ -1,0 +1,5 @@
+---
+# Inbound flows of passbolt-01 (role firewall, task 13.1): the Passbolt
+# container is only reachable through HAProxy (TLS, LAN + internal only).
+firewall_forward_rules:
+  - {port: 8080, from: "{{ firewall_lb_sources }}", comment: "Passbolt (Docker): through HAProxy only"}

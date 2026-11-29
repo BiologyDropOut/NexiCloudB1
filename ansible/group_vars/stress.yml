@@ -1,0 +1,7 @@
+---
+# Inbound flows of stress-01 (role firewall, task 14.1). Both ports are
+# published by Docker (forward hook): the console only through HAProxy (TLS,
+# LAN + internal only), the Traefik metrics only for Prometheus.
+firewall_forward_rules:
+  - {port: 8000, from: "{{ firewall_lb_sources }}", comment: "stress console (Docker): through HAProxy only"}
+  - {port: 8082, from: ["{{ hostvars['monitor-01'].ansible_host }}"], comment: "Traefik metrics: Prometheus"}

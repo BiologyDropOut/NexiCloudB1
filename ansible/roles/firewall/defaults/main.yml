@@ -13,3 +13,5 @@ firewall_base_rules:
   - {port: 9100, from: "{{ firewall_monitoring_sources }}", comment: "node_exporter: Prometheus"}
 # Per group/host rules: list of {port, proto (tcp), from: [ip...], comment}.
 firewall_rules: []
+# Docker-published ports (forward hook): list of {port, proto (tcp), from, comment}.
+firewall_forward_rules: []

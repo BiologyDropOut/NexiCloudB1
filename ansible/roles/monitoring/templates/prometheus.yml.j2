@@ -40,6 +40,15 @@ scrape_configs:
         labels: {instance: "{{ host }}", role: "{{ hostvars[host].mariadb_role }}"}
 {% endfor %}
 
+{% if 'stress-01' in groups['all'] %}
+  # Traefik of the stress bench: the autoscaler decides on this rate (phase 14).
+  - job_name: traefik_stress
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["{{ hostvars['stress-01'].ansible_host }}:8082"]
+        labels: {instance: stress-01}
+
+{% endif %}
   # HTTP probes through the VIP (services) and on each Corporate backend.
   - job_name: blackbox_http
     metrics_path: /probe

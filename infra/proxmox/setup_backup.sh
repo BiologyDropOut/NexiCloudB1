@@ -2,7 +2,7 @@
 # Backup policy of the PoC (task 9.1). Idempotent, run as root on the host.
 #
 #  - vzdump jobs (snapshot mode, zstd) to the "backup" storage (/dev/sdb):
-#      nexicloud-critical : shop databases + Gitea, 7 daily backups kept;
+#      nexicloud-critical : shop databases, Gitea, Passbolt, 7 daily backups kept;
 #      nexicloud-standard : the other CTs, 3 backups kept (disk budget, see
 #                           docs/runbooks/sauvegarde-restauration.md);
 #      test-01 (100) and restore-tmp (149) are not backed up;
@@ -15,8 +15,8 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 STORAGE=backup
 MOUNT=/mnt/pve-backup
-CRITICAL=121,122,131
-STANDARD=101,102,111,112,113,114,115,116,123,124,132,133,141
+CRITICAL=103,121,122,131
+STANDARD=101,102,111,112,113,114,115,116,123,124,132,133,141,142
 
 log() { printf '[setup_backup] %s\n' "$*"; }
 die() { printf '[setup_backup] ERROR: %s\n' "$*" >&2; exit 1; }

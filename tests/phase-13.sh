@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Phase 13: Passbolt password manager.
+set -euo pipefail
+# shellcheck source=tests/lib.sh
+source "$(dirname "$0")/lib.sh"
+
+PB=103 CLIENT=100 VIP=10.10.10.110
+URL=https://passbolt.nexicloud.sio
+pb() { pct exec "$PB" -- /opt/passbolt/passbolt.sh "$@"; }
+
+section "13.1 Serveur Passbolt"
+assert_cmd "CT $PB (passbolt-01) running" bash -c "pct status $PB | grep -q running"
+states=$(pb compose ps --format '{{.Service}}={{.Health}}' 2>/dev/null | sort | tr '\n' ' ')
+if [[ "$states" == "db=healthy passbolt=healthy " ]]; then pass "stack healthy: $states"; else fail "stack: '$states'"; fi
+health=$(pb cake passbolt healthcheck 2>&1 || true)
+if grep -q '\[PASS\]' <<< "$health" && ! grep -q '\[FAIL\]' <<< "$health"; then
+  pass "Passbolt healthcheck: $(grep -c '\[PASS\]' <<< "$health") PASS, no FAIL ($(grep -c '\[WARN\]' <<< "$health") WARN)"
+else
+  fail "Passbolt healthcheck: $(grep -E '\[FAIL\]' <<< "$health" | head -3 | tr -s ' \n' ' ')"
+fi
+assert_cmd "image pinned by digest" pct exec "$PB" -- grep -q 'image: passbolt/passbolt:.*@sha256:' /opt/passbolt/compose.yaml
+
+# Through HAProxy, with a certificate of the internal CA (test-01 trusts it).
+status=$(pct exec "$CLIENT" -- curl -s --max-time 10 "$URL/healthcheck/status.json" || true)
+if jq -e '.header.status == "success"' <<< "$status" >/dev/null 2>&1; then pass "$URL/healthcheck/status.json: success (from test-01, TLS verified)"; else fail "status.json from test-01: ${status:0:120}"; fi
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --resolve "passbolt.nexicloud.sio:443:192.168.1.222" "$URL/auth/login")
+if [[ "$code" == 200 ]]; then pass "login page through the host port 443 (home LAN path): 200"; else fail "login page through the host: $code"; fi
+ts_ip=$(ip -4 -br addr show tailscale0 2>/dev/null | awk '{print $3}' | cut -d/ -f1 || true)
+if [[ -n "$ts_ip" ]]; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' --interface "$ts_ip" --resolve "passbolt.nexicloud.sio:443:$VIP" "$URL/auth/login")
+  if [[ "$code" == 403 ]]; then pass "refused from other networks (Tailscale: 403)"; else fail "from Tailscale: $code"; fi
+fi
+http=$(pct exec "$CLIENT" -- curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 10 http://passbolt.nexicloud.sio/)
+if [[ "$http" == "301 $URL/" ]]; then pass "HTTP -> 301 HTTPS"; else fail "HTTP: $http"; fi
+if pct exec "$CLIENT" -- curl -sI --max-time 10 "$URL/auth/login" | tr -d '\r' | grep -qi '^strict-transport-security:'; then
+  pass "HSTS header"
+else
+  fail "no HSTS header"
+fi
+
+# Direct access to the container port: only the load-balancers (forward hook).
+if pct exec "$CLIENT" -- timeout 3 bash -c "</dev/tcp/10.10.10.$PB/8080" 2>/dev/null; then fail "port 8080 reachable from test-01"; else pass "port 8080 filtered for test-01"; fi
+assert_cmd "port 8080 reachable from corp-lb-01" pct exec 115 -- timeout 3 bash -c "</dev/tcp/10.10.10.$PB/8080"
+assert_cmd "passbolt-01 in the vzdump job of the critical CTs" bash -c \
+  "pvesh get /cluster/backup/nexicloud-critical --output-format json | jq -e '.vmid | split(\",\") | index(\"$PB\")'"
+assert_cmd "daily backup timer active" pct exec "$PB" -- systemctl is-active --quiet passbolt-backup.timer
+probe=$(curl -s --max-time 10 --data-urlencode "query=probe_success{instance=\"$URL/healthcheck/status.json\"}" \
+  http://10.10.10.141:9090/api/v1/query | jq -r '.data.result[0].value[1] // "none"')
+if [[ "$probe" == 1 ]]; then pass "blackbox probe of Passbolt UP in Prometheus"; else fail "blackbox probe: $probe"; fi
+
+summary

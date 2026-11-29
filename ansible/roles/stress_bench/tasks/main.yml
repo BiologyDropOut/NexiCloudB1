@@ -1,0 +1,84 @@
+---
+- name: Docker group id (the console reaches the socket through it)
+  ansible.builtin.getent:
+    database: group
+    key: docker
+
+- name: Remember the docker group id
+  ansible.builtin.set_fact:
+    stress_bench_docker_gid: "{{ ansible_facts.getent_group.docker[1] }}"
+
+- name: Project directory
+  ansible.builtin.file:
+    path: "{{ stress_bench_dir }}"
+    state: directory
+    mode: "0750"
+
+- name: Image sources (versioned in docker/stress)
+  ansible.builtin.copy:
+    src: "{{ stress_bench_src }}"
+    dest: "{{ stress_bench_dir }}/src/"
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: Build the images (tag = hash of the sources)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    if docker image inspect "{{ item.image }}" >/dev/null 2>&1; then echo present; exit 0; fi
+    docker build -q -t "{{ item.image }}" "{{ stress_bench_dir }}/src/{{ item.dir }}"
+    echo built
+  args:
+    executable: /bin/bash
+  loop:
+    - {dir: worker, image: "nexicloud/stress-worker:{{ stress_bench_worker_tag }}"}
+    - {dir: console, image: "nexicloud/stress-console:{{ stress_bench_console_tag }}"}
+  loop_control:
+    label: "{{ item.image }}"
+  register: stress_bench_build
+  changed_when: "'built' in stress_bench_build.stdout"
+
+- name: Compose file
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ stress_bench_dir }}/compose.yaml"
+    mode: "0640"
+
+- name: Secrets (.env, from the vault)
+  ansible.builtin.copy:
+    dest: "{{ stress_bench_dir }}/.env"
+    content: "CONSOLE_PASSWORD={{ stress_bench_console_password }}\n"
+    mode: "0600"
+  no_log: true
+  register: stress_bench_env
+
+- name: Helper script
+  ansible.builtin.template:
+    src: stress.sh.j2
+    dest: "{{ stress_bench_dir }}/stress.sh"
+    mode: "0750"
+
+- name: Start the stack
+  ansible.builtin.command: >-
+    ./stress.sh compose up -d --wait --quiet-pull
+    {{ '--force-recreate' if stress_bench_env.changed else '' }}
+  args:
+    chdir: "{{ stress_bench_dir }}"
+  register: stress_bench_up
+  changed_when: "'Recreate' in stress_bench_up.stderr or 'Creat' in stress_bench_up.stderr or 'Started' in stress_bench_up.stderr"
+
+- name: Old images of the bench (keep the current ones)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    docker image ls --format '{{ '{{' }}.Repository{{ '}}' }}:{{ '{{' }}.Tag{{ '}}' }}' 'nexicloud/stress-*' \
+      | grep -v -e ':{{ stress_bench_worker_tag }}$' -e ':{{ stress_bench_console_tag }}$' || true
+  args:
+    executable: /bin/bash
+  register: stress_bench_old_images
+  changed_when: false
+
+- name: Remove the old images (not used by a running worker)
+  ansible.builtin.command: docker image rm {{ item }}
+  loop: "{{ stress_bench_old_images.stdout_lines }}"
+  register: stress_bench_rm
+  failed_when: false
+  changed_when: stress_bench_rm.rc == 0

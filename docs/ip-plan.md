@@ -25,6 +25,7 @@ La RAM et le disque viennent du budget de `docs/00-audit.md`. Tous les CT sont e
 | 100 | `test-01` | 10.10.10.100 | CT de test : ping, `dig`, `curl`, `siege` | 512 Mo | 8 Go | 1.4 |
 | 101 | `dns-01` | 10.10.10.101 | Unbound, zone locale `nexicloud.sio` | 256 Mo | 4 Go | 2 |
 | 102 | `ansible-01` | 10.10.10.102 | Contrôleur Ansible | 1024 Mo | 8 Go | 3 |
+| 103 | `passbolt-01` | 10.10.10.103 | Passbolt CE + MariaDB (Docker, port 8080 via HAProxy uniquement) | 1536 Mo | 8 Go | 13.1 |
 | — | *VIP* `corp-vip` | **10.10.10.110** | IP virtuelle VRRP (Keepalived), portée par `corp-lb-01` ou `corp-lb-02`. Ce n'est pas un CT | — | — | 4.2 |
 | 111 | `corp-web-01` | 10.10.10.111 | Backend Nginx du site Corporate | 256 Mo | 4 Go | 4.1 |
 | 112 | `corp-web-02` | 10.10.10.112 | Backend Nginx du site Corporate | 256 Mo | 4 Go | 4.1 |
@@ -40,6 +41,7 @@ La RAM et le disque viennent du budget de `docs/00-audit.md`. Tous les CT sont e
 | 132 | `ci-01` | 10.10.10.132 | Runner CI (Gitea Actions `act_runner`) | 1024 Mo | 10 Go | 7.2 |
 | 133 | `staging-01` | 10.10.10.133 | Docker + compose (`nesting=1,keyctl=1`) | 2048 Mo | 16 Go | 7.1 |
 | 141 | `monitor-01` | 10.10.10.141 | Prometheus, Grafana (3000), Alertmanager | 1536 Mo | 16 Go | 8 |
+| 142 | `stress-01` | 10.10.10.142 | Banc de stress : console (8000), Traefik (métriques 8082), workers Docker autoscalés | 1536 Mo | 8 Go | 14.1 |
 | 149 | `restore-tmp` | 10.10.10.149 | CT temporaire du test de restauration, détruit après usage | 512 Mo | 8 Go | 9.2 |
 
 Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-129 Boutique, 130-139 Dev, 140-149 supervision et sauvegardes.
@@ -54,6 +56,8 @@ Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-1
 | `git` | 10.10.10.110 (VIP) | Gitea via HAProxy : web par l'en-tête `Host`, SSH Git sur le port 31913 (TCP) |
 | `ci` | 10.10.10.132 | Runner CI |
 | `monitor` | 10.10.10.110 (VIP) | Grafana via HAProxy, réservé au réseau maison et au réseau interne (403 sinon) |
+| `passbolt` | 10.10.10.110 (VIP) | Passbolt via HAProxy, réservé au réseau maison et au réseau interne (403 sinon) |
+| `stress` | 10.10.10.110 (VIP) | Console du banc de stress via HAProxy, réservée au réseau maison et au réseau interne (403 sinon) |
 | `<hostname>` | IP du CT | Un enregistrement A par CT du tableau ci-dessus, plus `corp-vip` |
 
 ## Ports exposés sur le host (`192.168.1.222`)

@@ -29,6 +29,12 @@
 - name: Shop code in production (branch main)
   ansible.builtin.import_playbook: shop_code.yml
 
+- name: Password manager (Passbolt)
+  ansible.builtin.import_playbook: passbolt.yml
+
+- name: Stress bench (autoscaled Docker workers)
+  ansible.builtin.import_playbook: stress.yml
+
 - name: Monitoring
   ansible.builtin.import_playbook: monitoring.yml
 

@@ -1,0 +1,68 @@
+# {{ ansible_managed }}
+# Stress bench (phase 14). The workers are not services of this project: the
+# console creates and removes them through the Docker API (label
+# nexicloud.stress=worker), Traefik discovers them on the "stress_workers" network.
+name: stress
+services:
+  traefik:
+    image: {{ stress_bench_traefik_image }}
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=stress_workers
+      - --providers.docker.constraints=Label(`nexicloud.stress`,`worker`)
+      - --entrypoints.web.address=:80
+      - --entrypoints.metrics.address=:{{ stress_bench_metrics_port }}
+      - --metrics.prometheus=true
+      - --metrics.prometheus.entrypoint=metrics
+      - --metrics.prometheus.addserviceslabels=true
+      - --metrics.prometheus.buckets=0.005,0.01,0.025,0.05,0.1,0.25,0.5,1,2.5,5
+      - --ping=true
+      - --ping.entrypoint=metrics
+      - --log.level=WARN
+    ports:
+      - "{{ stress_bench_metrics_port }}:{{ stress_bench_metrics_port }}"   # Prometheus (monitor-01 only, firewall)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [workers]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:{{ stress_bench_metrics_port }}/ping"]
+      interval: 10s
+      timeout: 3s
+
+  console:
+    image: nexicloud/stress-console:{{ stress_bench_console_tag }}
+    user: "65534:{{ stress_bench_docker_gid }}"   # nobody + the docker group (socket)
+    env_file: .env
+    environment:
+      PROM_URL: "{{ stress_bench_prometheus_url }}"
+      TARGET_URL: http://traefik/work
+      WORKER_IMAGE: nexicloud/stress-worker:{{ stress_bench_worker_tag }}
+      WORKER_NETWORK: stress_workers
+      WORKER_CPUS: "{{ stress_bench_worker_cpus }}"
+      WORKER_MEMORY_MB: "{{ stress_bench_worker_memory_mb }}"
+      PROM_INSTANCE: "{{ inventory_hostname }}"
+      HOST_INSTANCE: pve
+      CONSOLE_USER: "{{ stress_bench_console_user }}"
+      CAP_REPLICAS: "{{ stress_bench_cap_replicas }}"
+      CAP_RPS: "{{ stress_bench_cap_rps }}"
+      CAP_DURATION: "{{ stress_bench_cap_duration }}"
+    ports:
+      - "{{ stress_bench_console_port }}:8000"   # HAProxy only (firewall)
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [workers]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    restart: unless-stopped
+    depends_on:
+      traefik: {condition: service_healthy}
+
+networks:
+  workers:
+    name: stress_workers
