@@ -95,4 +95,20 @@ pct exec 103 -- systemctl start passbolt-backup.service   # sauvegarde immédiat
 | Healthcheck `[FAIL] SSL force` ou HAProxy DOWN (302) | sonde sans `X-Forwarded-Proto: https` | voir `haproxy.cfg.j2`, backends restreints |
 | `go-passbolt-cli` : « key can not be used to encrypt » | clé sans sous-clé de chiffrement | la clé est générée par `passbolt_accounts.yml` (`sign,cert` + sous-clé `encr`) |
 | Lien d'inscription expiré | jeton `register` désactivé | `./passbolt.sh cake passbolt recover_user -u <email>`, puis remettre le nouveau lien |
-| Administrateur bloqué (phrase de passe perdue) | | kit de récupération, puis procédure de récupération Passbolt |
+| Administrateur bloqué (phrase de passe perdue ou mal tapée à l'inscription) | La clé privée, y compris celle du kit de récupération, est chiffrée par cette phrase. Passbolt CE n'a pas de récupération par un administrateur | Recréer le compte (voir ci-dessous). Aucun secret n'est perdu : le compte technique en est copropriétaire |
+
+### Recréer le compte de l'administrateur
+
+Cette procédure a été utilisée le 2026-11-29, après une phrase de passe mal tapée à l'inscription.
+
+```bash
+# 1. Technical account temporarily admin (the CLI impersonates an existing admin)
+pct exec 103 -- /opt/passbolt/passbolt.sh cake passbolt user_promote_to_administrator -q \
+  -a paulrousseliere@orange.fr -u ansible@nexicloud.sio
+# 2. It deletes the locked account (go-passbolt-cli on ansible-01)
+passbolt delete user --id <id from: ./passbolt.sh sql "SELECT id, username FROM users">
+# 3. Re-registration + technical account back to "user" (enforced by the playbook)
+infra/proxmox/ansible.sh ansible-playbook playbooks/passbolt_accounts.yml   # prints the new link
+# 4. After the registration in the browser: share the secrets again
+infra/proxmox/ansible.sh ansible-playbook playbooks/passbolt_sync.yml
+```

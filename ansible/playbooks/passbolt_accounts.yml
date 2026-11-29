@@ -88,6 +88,23 @@
       when: item.email not in (passbolt_users.stdout_lines | map('split', '\t') | map('first') | list)
       changed_when: true   # runs only for an account that does not exist yet
 
+    # The technical account may be promoted for a one-off operation (deleting
+    # an account, see docs/runbooks/passbolt.md): it always ends up as "user".
+    - name: Role of the technical account
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "SELECT r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = '{{ passbolt_bot.email }}' AND u.deleted = 0"
+      register: passbolt_bot_role
+      changed_when: false
+
+    - name: Technical account back to its role
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "UPDATE users SET role_id = (SELECT id FROM roles WHERE name = '{{ passbolt_bot.role }}')
+         WHERE username = '{{ passbolt_bot.email }}' AND deleted = 0"
+      when: passbolt_bot_role.stdout not in ['', passbolt_bot.role]
+      changed_when: true
+
     - name: Pending registrations (user id and registration token)
       ansible.builtin.command: >-
         /opt/passbolt/passbolt.sh sql
