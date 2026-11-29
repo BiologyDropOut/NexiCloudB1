@@ -81,7 +81,7 @@ bot=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pas
 got=$(pct exec 102 -- env PW="$bot" sh -c '/usr/local/bin/passbolt --serverAddress https://passbolt.nexicloud.sio --userPrivateKeyFile /home/nexiadmin/.passbolt/ansible.key.asc --mfaMode none --userPassword="$PW" list resource -j --column name --column password' \
   | jq -r '.[] | select(.name == "Grafana (admin)") | .password' | sha256sum)
 if [[ "$v" == "$got" ]]; then pass "decrypted « Grafana (admin) » = vault_grafana_admin_password"; else fail "decrypted secret differs from the vault"; fi
-admin=$(pb sql "SELECT id FROM users WHERE username = 'paulrousseliere@orange.fr' AND active = 1" 2>/dev/null || true)
+admin=$(pb sql "SELECT id FROM users WHERE username = 'paulrousseliere@orange.fr' AND active = 1 AND deleted = 0" 2>/dev/null || true)
 shared=$(pb sql "SELECT COUNT(*) FROM permissions WHERE aro_foreign_key = '${admin:-none}' AND type = 15 AND aco = 'Resource'" 2>/dev/null || echo 0)
 if [[ -n "$admin" && "$shared" -ge "$want" ]]; then pass "all $want secrets shared with the administrator (owner)"; else fail "shared with the administrator: ${shared:-0}/$want (registration done: ${admin:+yes}${admin:-no})"; fi
 
