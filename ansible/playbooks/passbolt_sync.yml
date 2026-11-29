@@ -1,0 +1,148 @@
+---
+# Import of every secret of the PoC into Passbolt (task 13.3). Idempotent:
+# creates the missing ones, updates the ones whose value changed in the vault,
+# shares the folder and its secrets with the administrator as owner (once he
+# has completed his registration, his public key is needed).
+# Values are passed as --flag=value (a secret may start with "-", e.g. a PEM key).
+# The secrets go through the command line of go-passbolt-cli on ansible-01
+# only (single-purpose controller); every task is no_log.
+
+- name: Secrets of the vault into Passbolt
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    pb: >-
+      {{ [passbolt_cli, '--serverAddress', passbolt_url, '--userPrivateKeyFile', passbolt_bot_key,
+          '--userPassword=' ~ passbolt_bot_passphrase, '--mfaMode', 'none'] }}
+    # Built as JSON text, then parsed (a {% %} block renders a string).
+    wanted_json: >-
+      {% set out = [] %}
+      {% for var in query('ansible.builtin.varnames', '^vault_') | sort %}
+      {%   set meta = passbolt_secret_meta[var] | default({}) %}
+      {%   set value = lookup('ansible.builtin.vars', var) %}
+      {%   set _ = out.append({'name': meta.name | default(var), 'username': meta.username | default(''),
+                               'uri': meta.uri | default(''), 'password': value if value is string else value | to_json,
+                               'description': (meta.description | default('')) ~ ' [vault: ' ~ var ~ ']'}) %}
+      {% endfor %}
+      {% set _ = out.append({'name': 'Mot de passe du vault Ansible', 'username': '', 'uri': '',
+                             'password': lookup('ansible.builtin.file', passbolt_vault_password_file),
+                             'description': 'ansible-vault : ~/.vault_pass sur ansible-01, /root/.config/nexicloud/vault_pass sur le host'}) %}
+      {{ out | to_json }}
+    wanted: "{{ wanted_json | trim | from_json }}"
+  tasks:
+    - name: Folders
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'folder', '-j'] }}"
+      register: passbolt_folders
+      changed_when: false
+      no_log: true
+
+    - name: Create the folder
+      ansible.builtin.command:
+        argv: "{{ pb + ['create', 'folder', '--name', passbolt_folder] }}"
+      when: passbolt_folder not in (passbolt_folders.stdout | from_json | map(attribute='name') | list)
+      changed_when: true
+      no_log: true
+
+    - name: Folders (after creation)
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'folder', '-j'] }}"
+      register: passbolt_folders
+      changed_when: false
+      no_log: true
+
+    - name: Folder id
+      ansible.builtin.set_fact:
+        passbolt_folder_id: "{{ (passbolt_folders.stdout | from_json | selectattr('name', 'equalto', passbolt_folder) | first).id }}"
+
+    - name: Secrets already in the folder (decrypted)
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'resource', '--folder', passbolt_folder_id, '-j',
+                        '--column', 'id', '--column', 'name', '--column', 'username', '--column', 'uri', '--column', 'password'] }}"
+      register: passbolt_existing
+      changed_when: false
+      no_log: true
+
+    - name: Index the existing secrets by name
+      ansible.builtin.set_fact:
+        passbolt_have: "{{ dict((passbolt_existing.stdout | from_json) | map(attribute='name') | zip(passbolt_existing.stdout | from_json)) }}"
+      no_log: true
+
+    - name: Create the missing secrets
+      ansible.builtin.command:
+        argv: "{{ pb + ['create', 'resource', '--folderParentID=' ~ passbolt_folder_id, '--name=' ~ item.name,
+                        '--username=' ~ item.username, '--uri=' ~ item.uri, '--password=' ~ item.password,
+                        '--description=' ~ item.description] }}"
+      loop: "{{ wanted }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: item.name not in passbolt_have
+      changed_when: true
+      no_log: true
+
+    - name: Update the secrets whose value changed
+      ansible.builtin.command:
+        argv: "{{ pb + ['update', 'resource', '--id=' ~ passbolt_have[item.name].id, '--username=' ~ item.username,
+                        '--uri=' ~ item.uri, '--password=' ~ item.password] }}"
+      loop: "{{ wanted }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: >-
+        item.name in passbolt_have and
+        (passbolt_have[item.name].password != item.password or passbolt_have[item.name].username != item.username
+         or passbolt_have[item.name].uri != item.uri)
+      changed_when: true
+      no_log: true
+
+    - name: Active users
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'user', '-j'] }}"
+      register: passbolt_userlist
+      changed_when: false
+      no_log: true
+
+    - name: Administrator id (empty while his registration is pending)
+      ansible.builtin.set_fact:
+        passbolt_admin_id: >-
+          {{ (passbolt_userlist.stdout | from_json | selectattr('username', 'equalto', passbolt_admin.email)
+              | map(attribute='id') | first) | default('') }}
+
+    - name: Sharing waits for the administrator
+      ansible.builtin.debug:
+        msg: "{{ passbolt_admin.email }} has not completed the registration yet: secrets imported, not shared yet."
+      when: passbolt_admin_id == ''
+
+    - name: Secrets and folder already shared with the administrator
+      delegate_to: "{{ groups['passbolt'] | first }}"
+      become: true
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "SELECT aco_foreign_key FROM permissions WHERE aro_foreign_key = '{{ passbolt_admin_id }}' AND type = 15"
+      register: passbolt_shared
+      changed_when: false
+      when: passbolt_admin_id != ''
+
+    - name: Secrets in the folder (ids)
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'resource', '--folder', passbolt_folder_id, '-j', '--column', 'id', '--column', 'name'] }}"
+      register: passbolt_ids
+      changed_when: false
+      when: passbolt_admin_id != ''
+
+    - name: Share the folder with the administrator (owner)
+      ansible.builtin.command:
+        argv: "{{ pb + ['share', 'folder', '--id', passbolt_folder_id, '--user', passbolt_admin_id, '--type', '15'] }}"
+      when: passbolt_admin_id != '' and passbolt_folder_id not in passbolt_shared.stdout_lines
+      changed_when: true
+      no_log: true
+
+    - name: Share each secret with the administrator (owner)
+      ansible.builtin.command:
+        argv: "{{ pb + ['share', 'resource', '--id', item.id, '--user', passbolt_admin_id, '--type', '15'] }}"
+      loop: "{{ (passbolt_ids.stdout | default('[]') | from_json) if passbolt_admin_id != '' else [] }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: item.id not in passbolt_shared.stdout_lines
+      changed_when: true
+      no_log: true

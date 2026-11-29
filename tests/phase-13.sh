@@ -63,4 +63,25 @@ else
   fail "passbolt_accounts.yml: $(grep -E ': ok=' <<< "$login" | tr -s ' ' | tr '\n' ';')"
 fi
 
+section "13.3 Import de tous les mots de passe"
+sync=$("$REPO_ROOT/infra/proxmox/ansible.sh" ansible-playbook playbooks/passbolt_sync.yml 2>&1 || true)
+if grep -qE '^localhost +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$sync"; then pass "passbolt_sync.yml idempotent (changed=0)"; else fail "passbolt_sync.yml: $(grep -E ': ok=' <<< "$sync" | tr -s ' ')"; fi
+nvault=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass "$REPO_ROOT/ansible/group_vars/all/vault.yml" | grep -c '^vault_')
+want=$((nvault + 1))   # every vault variable + the vault password
+folder=$(pb sql "SELECT id FROM folders WHERE name = 'NexiCloud PoC'" 2>/dev/null | head -n 1)
+names=$(pb sql "SELECT r.name FROM resources r JOIN folders_relations f ON f.foreign_id = r.id AND f.foreign_model = 'Resource'
+  WHERE f.folder_parent_id = '$folder' AND r.deleted = 0" 2>/dev/null | sort)
+n=$(grep -c . <<< "$names" || true) dup=$(uniq -d <<< "$names" | grep -c . || true)
+if [[ -n "$folder" && "$n" -eq "$want" && "$dup" -eq 0 ]]; then pass "folder « NexiCloud PoC »: $n secrets ($nvault vault variables + vault password), no duplicate"; else fail "folder: $n secrets (expected $want), $dup duplicate(s)"; fi
+# A decrypted secret equals the vault value (compared through hashes, never printed).
+v=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass "$REPO_ROOT/ansible/group_vars/all/vault.yml" | awk '/^vault_grafana_admin_password:/ {print $2}' | tr -d '"' | sha256sum)
+bot=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass "$REPO_ROOT/ansible/group_vars/all/vault.yml" | awk '/^vault_passbolt_bot_passphrase:/ {print $2}')
+# shellcheck disable=SC2016 # $PW is expanded inside the CT
+got=$(pct exec 102 -- env PW="$bot" sh -c '/usr/local/bin/passbolt --serverAddress https://passbolt.nexicloud.sio --userPrivateKeyFile /home/nexiadmin/.passbolt/ansible.key.asc --mfaMode none --userPassword="$PW" list resource -j --column name --column password' \
+  | jq -r '.[] | select(.name == "Grafana (admin)") | .password' | sha256sum)
+if [[ "$v" == "$got" ]]; then pass "decrypted « Grafana (admin) » = vault_grafana_admin_password"; else fail "decrypted secret differs from the vault"; fi
+admin=$(pb sql "SELECT id FROM users WHERE username = 'paulrousseliere@orange.fr' AND active = 1" 2>/dev/null || true)
+shared=$(pb sql "SELECT COUNT(*) FROM permissions WHERE aro_foreign_key = '${admin:-none}' AND type = 15 AND aco = 'Resource'" 2>/dev/null || echo 0)
+if [[ -n "$admin" && "$shared" -ge "$want" ]]; then pass "all $want secrets shared with the administrator (owner)"; else fail "shared with the administrator: ${shared:-0}/$want (registration done: ${admin:+yes}${admin:-no})"; fi
+
 summary

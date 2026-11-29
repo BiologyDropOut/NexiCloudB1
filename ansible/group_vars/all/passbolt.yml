@@ -16,3 +16,30 @@ passbolt_cli_version: 0.5.3
 passbolt_cli_release: https://github.com/passbolt/go-passbolt-cli/releases/download
 passbolt_cli_sha256: 1ea6fa624de9a5c4a021c6ef75b448990c6e867ea45093a4789605cde3509c16
 passbolt_cli: /usr/local/bin/passbolt
+
+# Import of the secrets (task 13.3): every vault_* variable, plus the vault
+# password, in one folder shared with the administrator (owner).
+passbolt_folder: NexiCloud PoC
+passbolt_vault_password_file: /home/nexiadmin/.vault_pass
+# Readable name, account and URL of each vault variable (unknown ones are
+# imported under their variable name).
+passbolt_secret_meta:
+  vault_haproxy_stats_password: {name: Stats HAProxy, username: admin, uri: "https://192.168.1.222:12256"}
+  vault_pve_token_secret: {name: Token API Proxmox, username: "agent@pve!nexicloud", uri: "https://192.168.1.222:8006"}
+  vault_mariadb_repl_password: {name: MariaDB réplication, username: repl, uri: "mysql://10.10.10.121"}
+  vault_wp_db_password: {name: MariaDB boutique (WordPress), username: wordpress, uri: "mysql://10.10.10.121/wordpress"}
+  vault_wp_admin_password: {name: Boutique WooCommerce (admin), username: shopadmin, uri: "https://boutique.nexicloud.sio/wp-admin/"}
+  vault_wp_salts: {name: WordPress salts (boutique), description: "Clés et sels de wp-config.php (JSON)"}
+  vault_gitea_secret_key: {name: Gitea SECRET_KEY, uri: "https://git.nexicloud.sio"}
+  vault_gitea_internal_token: {name: Gitea INTERNAL_TOKEN, uri: "https://git.nexicloud.sio"}
+  vault_gitea_jwt_secret: {name: Gitea JWT_SECRET, uri: "https://git.nexicloud.sio"}
+  vault_gitea_admin_password: {name: Gitea (admin), username: giteaadmin, uri: "https://git.nexicloud.sio"}
+  vault_staging_db_password: {name: MariaDB staging, username: wordpress, uri: "https://staging.nexicloud.sio"}
+  vault_staging_db_root_password: {name: MariaDB staging (root), username: root, uri: "https://staging.nexicloud.sio"}
+  vault_staging_wp_admin_password: {name: Staging WordPress (admin), username: stagingadmin, uri: "https://staging.nexicloud.sio/wp-admin/"}
+  vault_grafana_admin_password: {name: Grafana (admin), username: admin, uri: "https://monitor.nexicloud.sio"}
+  vault_mysqld_exporter_password: {name: MariaDB mysqld_exporter, username: exporter}
+  vault_pki_ca_key: {name: Clé privée de la CA interne, description: "ECDSA P-384, ansible/pki (PEM)"}
+  vault_passbolt_db_password: {name: MariaDB Passbolt, username: passbolt}
+  vault_stress_console_password: {name: Console banc de stress, username: admin, uri: "https://stress.nexicloud.sio"}
+  vault_passbolt_bot_passphrase: {name: Passbolt compte technique (phrase de passe GPG), username: ansible@nexicloud.sio, uri: "https://passbolt.nexicloud.sio"}
