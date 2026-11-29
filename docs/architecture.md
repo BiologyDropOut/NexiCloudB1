@@ -21,6 +21,7 @@ flowchart TB
                 dns["dns-01 .101<br/>Unbound, zone nexicloud.sio"]
                 ans["ansible-01 .102<br/>contrôleur Ansible, passerelle CI → prod"]
                 test["test-01 .100<br/>siege, nmap"]
+                pb["passbolt-01 .103<br/>Passbolt CE + MariaDB (Docker)<br/>coffre des mots de passe"]
             end
             subgraph CORP["Corporate (110-119)"]
                 vip(("VIP .110<br/>VRRP"))
@@ -40,6 +41,7 @@ flowchart TB
             end
             subgraph MON["Supervision (140-149)"]
                 mon["monitor-01 .141<br/>Prometheus, Alertmanager,<br/>blackbox, Grafana"]
+                stress["stress-01 .142<br/>banc de stress : console, Traefik,<br/>workers Docker autoscalés"]
             end
         end
     end
@@ -55,6 +57,11 @@ flowchart TB
     lb1 --> git
     lb1 --> stg
     lb1 --> mon
+    lb1 --> pb
+    lb1 --> stress
+    stress -- "PromQL (autoscaling)" --> mon
+    mon -- "scrape Traefik 8082" --> stress
+    ans -- "go-passbolt-cli (HTTPS)" --> vip
     sweb -- "3306" --> dbm
     dbm -- "réplication GTID" --> dbs
     sweb <-. "uploads : bind mount /srv/nexicloud/shop-uploads" .-> hostsvc
@@ -138,7 +145,7 @@ Les flux autorisés en entrée sur les CT filtrés (rôle `firewall`, table nfta
 
 | Source | Destination | Port | Usage |
 |---|---|---|---|
-| LAN, Internet (via le host) | VIP 10.10.10.110 | 80 → 301, **443** | Sites Corporate, boutique, Git (web), staging et Grafana (ces deux derniers : LAN et interne seulement) |
+| LAN, Internet (via le host) | VIP 10.10.10.110 | 80 → 301, **443** | Sites Corporate, boutique, Git (web), staging, Grafana, Passbolt et banc de stress (ces quatre derniers : LAN et interne seulement) |
 | LAN (via le host) | VIP | 31913 | Git en SSH (HAProxy TCP → `git-01:2222`) |
 | LAN (via le host) | VIP | 12256 → 8404 | Stats HAProxy (HTTPS, mot de passe) |
 | LAN (via le host) | `dns-01` | 53 TCP/UDP | Résolveur récursif, vue « home » (audit A12) |
@@ -147,6 +154,10 @@ Les flux autorisés en entrée sur les CT filtrés (rôle `firewall`, table nfta
 | HAProxy | `git-01` 🔒 | 3000, 2222 | Gitea web et SSH |
 | HAProxy | `staging-01` | 80 | Staging |
 | HAProxy | `monitor-01` 🔒 | 3000 | Grafana |
+| HAProxy | `passbolt-01` 🔒 | 8080 | Passbolt (Docker, hook forward) |
+| HAProxy | `stress-01` 🔒 | 8000 | Console du banc de stress (Docker, hook forward) |
+| `monitor-01` | `stress-01` 🔒 | 8082 | Métriques Traefik (scrape 5 s) |
+| `stress-01` | `monitor-01` 🔒 | 9090 | API Prometheus (autoscaler) |
 | `shop-web-*`, autre base | `shop-db-*` 🔒 | 3306 | Application, réplication |
 | `monitor-01` | tous les CT 🔒, host | 9100, 9104, 8405 | Collecte des métriques |
 | Host (10.10.10.1) | `monitor-01` 🔒 | 9090, 9093 | Tests (API Prometheus et Alertmanager) |
