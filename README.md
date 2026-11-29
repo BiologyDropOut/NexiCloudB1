@@ -99,7 +99,7 @@ Les noms `*.nexicloud.sio` sont résolus par `dns-01`. Depuis le réseau maison,
 | Git (Gitea) | https://git.nexicloud.sio, SSH `ssh://git@git.nexicloud.sio:31913/…` | `git-01` | [git](docs/runbooks/git.md) |
 | Staging + CI/CD | https://staging.nexicloud.sio (réseau maison et interne seulement) | `staging-01`, `ci-01` | [ci](docs/runbooks/ci.md) |
 | Supervision (Grafana) | https://monitor.nexicloud.sio, tableau « NexiCloud Overview » (réseau maison et interne seulement) | `monitor-01` | [monitoring](docs/runbooks/monitoring.md) |
-| Coffre de mots de passe (Passbolt) | https://passbolt.nexicloud.sio (réseau maison et interne seulement, extension navigateur Passbolt) | `passbolt-01` | phase 13 en cours |
+| Coffre de mots de passe (Passbolt) | https://passbolt.nexicloud.sio (réseau maison et interne seulement, extension navigateur Passbolt) | `passbolt-01` | [passbolt](docs/runbooks/passbolt.md) |
 | Banc de stress | https://stress.nexicloud.sio, compte `admin` (réseau maison et interne seulement) : tests de charge, workers Docker autoscalés d'après Prometheus, vue temps réel | `stress-01` | [banc-de-stress](docs/runbooks/banc-de-stress.md) |
 | Stats HAProxy | https://192.168.1.222:12256 (compte `admin`) | load-balancer actif | [corporate](docs/runbooks/corporate.md) |
 | DNS | `192.168.1.222:53` (réseau maison), `10.10.10.101:53` (interne) | `dns-01` | [dns](docs/runbooks/dns.md) |
