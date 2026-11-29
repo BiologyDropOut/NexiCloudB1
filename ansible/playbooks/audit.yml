@@ -19,8 +19,8 @@
       # find exits 1 on unreadable paths (lxcfs mounts of unprivileged CTs).
       ansible.builtin.shell: |
         {
-          find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -perm -0002 -print || true
-          find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type d -perm -0002 ! -perm -1000 -print || true
+          find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /var/lib/docker \) -prune -o -type f -perm -0002 -print || true
+          find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /var/lib/docker \) -prune -o -type d -perm -0002 ! -perm -1000 -print || true
         } 2>/dev/null > /var/log/world-writable.txt
         sort -o /var/log/world-writable.txt /var/log/world-writable.txt
       args:

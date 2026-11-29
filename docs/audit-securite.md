@@ -74,6 +74,7 @@ Critères de classement :
 | # | Constat | Commentaire |
 |---|---|---|
 | I1 | Aucun fichier accessible en écriture à tous, aucun répertoire en écriture à tous sans *sticky bit* (17 CT) | Conforme |
+| I6 | Couches d'images Docker (`/var/lib/docker`) exclues du contrôle I1 (décision du client, 2026-11-29) : l'image officielle Passbolt livre 12 fichiers en 0666 (configurations supervisor, PHP-FPM, scripts d'entrée) | Contenu amont, non modifiable proprement. Risque résiduel limité au conteneur : il tourne en non-root (`www-data`), et une modification ne touche que sa couche d'écriture, perdue à la recréation. À surveiller lors des mises à jour de l'image (version épinglée par digest) |
 | I2 | Durcissement noyau (lynis KRNL-6000 : `send_redirects`, `accept_redirects`…) | En LXC, le noyau est partagé avec le host : ces réglages se font sur le host, pas dans les CT |
 | I3 | Partitions séparées pour `/var`, `/tmp` et `/home` (FILE-6310), pilotes USB et firewire (USB-1000, STRG-1846), `/vmlinuz` absent (KRNL-5788) | Sans objet dans un conteneur LXC |
 | I4 | Politique de mots de passe (AUTH-9262, AUTH-9286) | Aucun compte n'utilise de mot de passe : SSH par clé uniquement, root interdit |

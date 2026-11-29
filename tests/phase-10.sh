@@ -149,7 +149,9 @@ assert_cmd "shop-db-slave -> shop-db-master:3306 allowed (replication)" tcp_open
 assert_cmd "corp-lb-01 -> monitor-01:3000 allowed (Grafana through HAProxy)" tcp_open 115 10.10.10.141 3000
 assert_cmd "corp-lb-01 -> git-01:3000 allowed (Gitea through HAProxy)" tcp_open 115 10.10.10.131 3000
 assert_cmd "Alertmanager cluster port 9094 not listening" bash -c "! pct exec 141 -- ss -tlnH | awk '{print \$4}' | grep -q ':9094\$'"
-# W: SSH and Postfix hardening on every CT, no world-writable file.
+# W: SSH and Postfix hardening on every CT, no world-writable file. Docker image
+# layers (/var/lib/docker) are excluded (upstream content, validated by the user
+# on 2026-11-29, residual risk in docs/audit-securite.md).
 bad_ssh="" bad_banner="" ww=""
 for ct in $(pct list | awk 'NR > 1 && $2 == "running" {print $1}'); do
   pct exec "$ct" -- sshd -T 2>/dev/null | grep -qx 'allowtcpforwarding no' || bad_ssh+=" $ct"
@@ -157,7 +159,7 @@ for ct in $(pct list | awk 'NR > 1 && $2 == "running" {print $1}'); do
     # shellcheck disable=SC2016 # literal value of main.cf, expanded by Postfix
     [[ $(pct exec "$ct" -- postconf -h smtpd_banner) == '$myhostname ESMTP' ]] || bad_banner+=" $ct"
   fi
-  n=$(pct exec "$ct" -- bash -c 'find / -xdev \( -path /proc -o -path /sys -o -path /dev \) -prune -o -type f -perm -0002 -print 2>/dev/null | wc -l')
+  n=$(pct exec "$ct" -- bash -c 'find / -xdev \( -path /proc -o -path /sys -o -path /dev -o -path /var/lib/docker \) -prune -o -type f -perm -0002 -print 2>/dev/null | wc -l')
   (( n == 0 )) || ww+=" $ct($n)"
 done
 if [[ -z "$bad_ssh" ]]; then pass "SSH: TCP/agent forwarding disabled on every CT"; else fail "SSH forwarding still allowed on:$bad_ssh"; fi
