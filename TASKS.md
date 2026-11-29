@@ -235,7 +235,7 @@ Demande du client (2026-11-29) : une plateforme Passbolt où sont enregistrés t
 
 - [ ] **13.2 Comptes**
   - Administrateur humain `paulrousseliere@orange.fr` : lien d'inscription remis directement (pas de SMTP). L'inscription se fait dans le navigateur, avec l'extension Passbolt (la clé privée est générée sur le poste).
-  - Compte technique `ansible@nexicloud.sio`, administrateur : sa clé GPG est générée sur `ansible-01` et ne le quitte pas. Sa phrase de passe est dans le vault.
+  - Compte technique `ansible@nexicloud.sio`, rôle `user` (moindre privilège : suffisant pour créer, partager et mettre à jour des secrets) : sa clé GPG est générée sur `ansible-01` et ne le quitte pas. Sa phrase de passe est dans le vault.
   - **Acceptation** : les deux comptes sont actifs, et le compte technique se connecte avec `go-passbolt-cli`.
 
 - [ ] **13.3 Import de tous les mots de passe**

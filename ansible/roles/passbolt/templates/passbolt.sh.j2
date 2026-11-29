@@ -2,6 +2,7 @@
 # {{ ansible_managed }}
 # Helpers: ./passbolt.sh compose <args>   docker compose of the stack
 #          ./passbolt.sh cake <args>      Passbolt console (bin/cake), as www-data
+#          ./passbolt.sh sql <query>      query the database (accounts state)
 #          ./passbolt.sh backup           database dump + server GPG keys
 set -eu
 cd "{{ passbolt_dir }}"
@@ -15,6 +16,11 @@ case "${1:-}" in
       'gpg --homedir "$GNUPGHOME" --list-keys --with-colons 2>/dev/null | awk -F: "/^fpr/ {print \$10; exit}"')
     exec docker compose --env-file .env exec -T -e PASSBOLT_GPG_SERVER_KEY_FINGERPRINT="$fpr" \
       passbolt /usr/share/php/passbolt/bin/cake "$@" ;;
+  sql)
+    # Read-only queries for the playbooks (accounts state): ./passbolt.sh sql "SELECT ..."
+    shift
+    exec docker compose --env-file .env exec -T db sh -c \
+      'mariadb -N -B -u passbolt -p"$MARIADB_PASSWORD" passbolt -e "$1"' sh "$1" ;;
   backup)
     umask 077
     d="{{ passbolt_backup_dir }}/$(date +%Y%m%d-%H%M%S)"
@@ -24,5 +30,5 @@ case "${1:-}" in
     docker compose --env-file .env exec -T passbolt tar -C /etc/passbolt -cf - gpg | gzip > "$d/gpg.tar.gz"
     find "{{ passbolt_backup_dir }}" -mindepth 1 -maxdepth 1 -type d -mtime +{{ passbolt_backup_keep_days }} -exec rm -rf {} +
     echo "backup: $d" ;;
-  *) echo "usage: $0 compose|cake|backup ..." >&2; exit 2 ;;
+  *) echo "usage: $0 compose|cake|sql|backup ..." >&2; exit 2 ;;
 esac

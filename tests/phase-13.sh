@@ -48,4 +48,19 @@ probe=$(curl -s --max-time 10 --data-urlencode "query=probe_success{instance=\"$
   http://10.10.10.141:9090/api/v1/query | jq -r '.data.result[0].value[1] // "none"')
 if [[ "$probe" == 1 ]]; then pass "blackbox probe of Passbolt UP in Prometheus"; else fail "blackbox probe: $probe"; fi
 
+section "13.2 Comptes"
+accounts=$(pb sql "SELECT u.username, u.active, r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.deleted = 0" 2>/dev/null || true)
+for want in "ansible@nexicloud.sio	1	user" "paulrousseliere@orange.fr	1	admin"; do
+  if grep -qxF "$want" <<< "$accounts"; then pass "account active with its role: ${want//	/ }"; else fail "account not active: ${want%%	*} ($(grep -F "${want%%	*}" <<< "$accounts" | tr '\t' ' '))"; fi
+done
+assert_cmd "technical account key on ansible-01 only (0600, not on passbolt-01)" bash -c \
+  "[[ \$(pct exec 102 -- stat -c %a /home/nexiadmin/.passbolt/ansible.key.asc) == 600 ]] && ! pct exec $PB -- test -e /home/nexiadmin/.passbolt"
+login=$("$REPO_ROOT/infra/proxmox/ansible.sh" ansible-playbook playbooks/passbolt_accounts.yml 2>&1 || true)
+if grep -q '"ansible@nexicloud.sio | user"' <<< "$login"; then pass "go-passbolt-cli logs in as ansible@nexicloud.sio"; else fail "go-passbolt-cli login"; fi
+if grep -qE '^localhost +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$login" && grep -qE '^passbolt-01 +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$login"; then
+  pass "passbolt_accounts.yml idempotent (changed=0)"
+else
+  fail "passbolt_accounts.yml: $(grep -E ': ok=' <<< "$login" | tr -s ' ' | tr '\n' ';')"
+fi
+
 summary

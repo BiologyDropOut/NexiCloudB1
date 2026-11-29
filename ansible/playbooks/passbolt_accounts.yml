@@ -1,0 +1,140 @@
+---
+# Passbolt accounts (task 13.2). Idempotent:
+#  - technical account ansible@nexicloud.sio: GPG key generated on the
+#    controller (ansible-01), registration then setup completed through the
+#    API; afterwards go-passbolt-cli logs in with it;
+#  - human administrator: registered, and while the setup is not done in the
+#    browser, the registration link is printed (no SMTP).
+
+- name: Technical account key and CLI (controller ansible-01)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: GnuPG
+      become: true
+      ansible.builtin.apt:
+        name: gnupg
+        state: present
+
+    - name: Download go-passbolt-cli (pinned checksum)
+      become: true
+      ansible.builtin.get_url:
+        url: "{{ passbolt_cli_release }}/v{{ passbolt_cli_version }}/go-passbolt-cli_{{ passbolt_cli_version }}_linux_amd64.tar.gz"
+        dest: "/var/cache/go-passbolt-cli_{{ passbolt_cli_version }}.tar.gz"
+        checksum: "sha256:{{ passbolt_cli_sha256 }}"
+        mode: "0644"
+
+    - name: Extract go-passbolt-cli
+      become: true
+      ansible.builtin.unarchive:
+        src: "/var/cache/go-passbolt-cli_{{ passbolt_cli_version }}.tar.gz"
+        dest: /usr/local/bin
+        include: [passbolt]
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+        creates: "{{ passbolt_cli }}"
+
+    - name: Key directory (private, nexiadmin only)
+      ansible.builtin.file:
+        path: "{{ passbolt_bot_home }}/gnupg"
+        state: directory
+        mode: "0700"
+
+    - name: Generate the technical account key (RSA 3072, protected by the vault passphrase)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        export GNUPGHOME="{{ passbolt_bot_home }}/gnupg"
+        gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
+          --quick-gen-key "{{ passbolt_bot.first }} {{ passbolt_bot.last }} <{{ passbolt_bot.email }}>" rsa3072 sign,cert never \
+          <<< "$PASSPHRASE"
+        # Passbolt encrypts the secrets for this key: an encryption subkey is required.
+        fpr=$(gpg --list-keys --with-colons "{{ passbolt_bot.email }}" | awk -F: '/^fpr/ {print $10; exit}')
+        gpg --batch --pinentry-mode loopback --passphrase-fd 0 --quick-add-key "$fpr" rsa3072 encr never <<< "$PASSPHRASE"
+        gpg --armor --export "{{ passbolt_bot.email }}" > "{{ passbolt_bot_pubkey }}"
+        gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
+          --export-secret-keys "{{ passbolt_bot.email }}" > "{{ passbolt_bot_key }}" <<< "$PASSPHRASE"
+        chmod 0600 "{{ passbolt_bot_key }}"
+      args:
+        executable: /bin/bash
+        creates: "{{ passbolt_bot_key }}"
+      environment:
+        PASSPHRASE: "{{ passbolt_bot_passphrase }}"
+      no_log: true
+
+- name: Passbolt accounts (server side)
+  hosts: passbolt
+  become: true
+  gather_facts: false
+  vars:
+    accounts: ["{{ passbolt_admin }}", "{{ passbolt_bot }}"]
+  tasks:
+    - name: Accounts already known
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "SELECT username, active FROM users WHERE deleted = 0"
+      register: passbolt_users
+      changed_when: false
+
+    - name: Register the missing accounts
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh cake passbolt register_user -q
+        -u {{ item.email }} -f {{ item.first | quote }} -l {{ item.last | quote }} -r {{ item.role }}
+      loop: "{{ accounts }}"
+      loop_control:
+        label: "{{ item.email }}"
+      when: item.email not in (passbolt_users.stdout_lines | map('split', '\t') | map('first') | list)
+      changed_when: true   # runs only for an account that does not exist yet
+
+    - name: Pending registrations (user id and registration token)
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "SELECT u.username, u.id, t.token FROM users u JOIN authentication_tokens t ON t.user_id = u.id
+         WHERE u.active = 0 AND u.deleted = 0 AND t.type = 'register' AND t.active = 1
+         ORDER BY t.created"
+      register: passbolt_pending
+      changed_when: false
+
+    - name: Remember the pending registrations
+      ansible.builtin.set_fact:
+        passbolt_pending_map: >-
+          {% set m = {} %}{% for line in passbolt_pending.stdout_lines %}{% set f = line.split('\t') %}{% set _ = m.update({f[0]: f}) %}{% endfor %}{{ m }}
+
+    - name: Complete the setup of the technical account (its public key)
+      delegate_to: localhost
+      become: false
+      ansible.builtin.uri:
+        url: "{{ passbolt_url }}/setup/complete/{{ passbolt_pending_map[passbolt_bot.email][1] }}.json"
+        method: POST
+        body_format: json
+        body:
+          authenticationtoken: {token: "{{ passbolt_pending_map[passbolt_bot.email][2] }}"}
+          gpgkey: {armored_key: "{{ lookup('ansible.builtin.file', passbolt_bot_pubkey) }}"}
+        status_code: 200
+      when: passbolt_bot.email in passbolt_pending_map
+      changed_when: true
+
+    - name: Registration link of the human administrator (open it in the browser, from the home LAN)
+      ansible.builtin.debug:
+        msg: >-
+          {{ passbolt_url }}/setup/start/{{ passbolt_pending_map[passbolt_admin.email][1] }}/{{ passbolt_pending_map[passbolt_admin.email][2] }}
+      when: passbolt_admin.email in passbolt_pending_map
+
+- name: The technical account logs in with go-passbolt-cli
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Log in and list the users (as ansible@nexicloud.sio)
+      ansible.builtin.command:
+        argv: [passbolt, list, user, --serverAddress, "{{ passbolt_url }}", --userPrivateKeyFile, "{{ passbolt_bot_key }}",
+               --userPassword, "{{ passbolt_bot_passphrase }}", --column, Username, --column, Role]
+      register: passbolt_login
+      changed_when: false
+      no_log: true
+
+    - name: Accounts seen by the technical account
+      ansible.builtin.debug:
+        msg: "{{ passbolt_login.stdout_lines }}"

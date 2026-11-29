@@ -1,0 +1,18 @@
+---
+# Passbolt accounts and automation (phase 13, tasks 13.2 and 13.3).
+passbolt_url: https://passbolt.nexicloud.sio
+# Human administrator: registers in the browser (Passbolt extension), with the
+# link printed by passbolt_accounts.yml (no SMTP in the PoC).
+passbolt_admin: {email: paulrousseliere@orange.fr, first: Admin, last: NexiCloud, role: admin}
+# Technical account used by Ansible: its key is generated on ansible-01 and
+# never leaves it. Role "user" is enough to create, share and update secrets.
+passbolt_bot: {email: ansible@nexicloud.sio, first: Ansible, last: Automation, role: user}
+passbolt_bot_passphrase: "{{ vault_passbolt_bot_passphrase }}"
+passbolt_bot_home: /home/nexiadmin/.passbolt
+passbolt_bot_key: "{{ passbolt_bot_home }}/ansible.key.asc"
+passbolt_bot_pubkey: "{{ passbolt_bot_home }}/ansible.pub.asc"
+# go-passbolt-cli (Passbolt's official CLI), pinned by checksum.
+passbolt_cli_version: 0.5.3
+passbolt_cli_release: https://github.com/passbolt/go-passbolt-cli/releases/download
+passbolt_cli_sha256: 1ea6fa624de9a5c4a021c6ef75b448990c6e867ea45093a4789605cde3509c16
+passbolt_cli: /usr/local/bin/passbolt
