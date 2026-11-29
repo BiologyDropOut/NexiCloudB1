@@ -115,6 +115,8 @@
 
     - name: Secrets and folder already shared with the administrator
       delegate_to: "{{ groups['passbolt'] | first }}"
+      vars:
+        ansible_connection: ssh   # the play itself is local
       become: true
       ansible.builtin.command: >-
         /opt/passbolt/passbolt.sh sql

@@ -56,7 +56,7 @@ done
 assert_cmd "technical account key on ansible-01 only (0600, not on passbolt-01)" bash -c \
   "[[ \$(pct exec 102 -- stat -c %a /home/nexiadmin/.passbolt/ansible.key.asc) == 600 ]] && ! pct exec $PB -- test -e /home/nexiadmin/.passbolt"
 login=$("$REPO_ROOT/infra/proxmox/ansible.sh" ansible-playbook playbooks/passbolt_accounts.yml 2>&1 || true)
-if grep -q '"ansible@nexicloud.sio | user"' <<< "$login"; then pass "go-passbolt-cli logs in as ansible@nexicloud.sio"; else fail "go-passbolt-cli login"; fi
+if grep -qE '"ansible@nexicloud.sio +\| user *"' <<< "$login"; then pass "go-passbolt-cli logs in as ansible@nexicloud.sio"; else fail "go-passbolt-cli login"; fi
 if grep -qE '^localhost +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$login" && grep -qE '^passbolt-01 +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$login"; then
   pass "passbolt_accounts.yml idempotent (changed=0)"
 else
@@ -69,8 +69,9 @@ if grep -qE '^localhost +: ok=[0-9]+ +changed=0 .*failed=0' <<< "$sync"; then pa
 nvault=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pass "$REPO_ROOT/ansible/group_vars/all/vault.yml" | grep -c '^vault_')
 want=$((nvault + 1))   # every vault variable + the vault password
 folder=$(pb sql "SELECT id FROM folders WHERE name = 'NexiCloud PoC'" 2>/dev/null | head -n 1)
-names=$(pb sql "SELECT r.name FROM resources r JOIN folders_relations f ON f.foreign_id = r.id AND f.foreign_model = 'Resource'
-  WHERE f.folder_parent_id = '$folder' AND r.deleted = 0" 2>/dev/null | sort)
+# folders_relations holds one row per user and item: count distinct resources.
+names=$(pb sql "SELECT DISTINCT r.id, r.name FROM resources r JOIN folders_relations f ON f.foreign_id = r.id AND f.foreign_model = 'Resource'
+  WHERE f.folder_parent_id = '$folder' AND r.deleted = 0" 2>/dev/null | cut -f2 | sort)
 n=$(grep -c . <<< "$names" || true) dup=$(uniq -d <<< "$names" | grep -c . || true)
 if [[ -n "$folder" && "$n" -eq "$want" && "$dup" -eq 0 ]]; then pass "folder « NexiCloud PoC »: $n secrets ($nvault vault variables + vault password), no duplicate"; else fail "folder: $n secrets (expected $want), $dup duplicate(s)"; fi
 # A decrypted secret equals the vault value (compared through hashes, never printed).
