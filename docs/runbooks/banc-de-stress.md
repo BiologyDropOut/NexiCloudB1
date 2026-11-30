@@ -30,7 +30,7 @@ flowchart LR
   console -->|"PromQL /api/v1/query"| prometheus
 ```
 
-- **Workers** (`docker/stress/worker`). Chaque requête `GET /work?ms=N` consomme N ms de temps CPU. Chaque conteneur est limité à **0,5 CPU** et 64 Mo, en lecture seule, sans capacités, avec `no-new-privileges`.
+- **Workers** (`docker/stress/worker`). Chaque requête `GET /work?ms=N` consomme N ms de temps CPU. Chaque conteneur est limité à **0,25 CPU** et 64 Mo, en lecture seule, sans capacités, avec `no-new-privileges`.
   - Au-delà de **8 requêtes simultanées**, le worker répond aussitôt 503 : c'est du délestage. La surcharge apparaît ainsi comme des erreurs, et le conteneur reste sain.
   - Le healthcheck Docker tourne toutes les 2 s (toutes les secondes au démarrage). Il ne lance pas de processus Python, dont le démarrage consommerait le même quota de CPU : il contrôle un battement de cœur et un drapeau de drain dans `/dev/shm`.
 - **Traefik** ne route que vers les conteneurs *healthy* qui portent le label `nexicloud.stress=worker`. Un middleware `retry` (2 tentatives) masque les erreurs pendant un drain.
@@ -52,7 +52,7 @@ flowchart LR
 
 ## Garde-fous
 
-- Plafonds appliqués côté serveur, quoi que la page envoie : 6 réplicas (6 × 0,5 CPU, il reste 1 vCPU pour la console et Traefik), 1 000 req/s, 900 s par test, 200 ms de CPU par requête.
+- Plafonds appliqués côté serveur, quoi que la page envoie : 12 réplicas (12 × 0,25 CPU, il reste 1 vCPU pour la console et Traefik), 1 000 req/s, 900 s par test, 200 ms de CPU par requête.
 - **RAM du node** : un test est refusé, et un test en cours est arrêté, si la RAM disponible du node Proxmox passe sous 15 % (règle de `CLAUDE.md`).
 - La console demande un mot de passe (Basic auth, derrière TLS). Les POST n'acceptent que du `application/json`, ce qu'un formulaire d'un autre site ne peut pas envoyer : c'est la protection contre le CSRF.
 - Pare-feu (`ansible/group_vars/stress.yml`) : le port 8000 (console) est réservé aux load-balancers, le port 8082 (métriques) à `monitor-01`. Le port 80 de Traefik n'est pas publié : seule la console l'atteint, par le réseau Docker interne.
@@ -72,17 +72,17 @@ Capacité d'un réplica ≈ `CPU alloué ÷ (CPU par requête + ~1,5 ms de surco
 
 | CPU du worker | 20 ms/requête | 5 ms/requête | 2 ms/requête |
 |---|---|---|---|
-| 0,25 | 10 req/s | 32 req/s | 89 req/s |
-| **0,5 (réglage retenu)** | 20 req/s | 85 req/s | **147 req/s** |
+| **0,25 (réglage retenu)** | 10 req/s | 32 req/s | **89 req/s** |
+| 0,5 | 20 req/s | 85 req/s | 147 req/s |
 | 1,0 | 44 req/s | 143 req/s | 148 req/s |
 
-Réglage par défaut : **0,5 CPU par worker et 2 ms de CPU par requête, soit environ 150 req/s par worker**. La cible de l'autoscaler est de 100 req/s par réplica (environ 65 % de la capacité), avec 5 réplicas au maximum.
+Réglage par défaut (choix du client, 2026-11-30) : **0,25 CPU par worker, 12 workers au plus**, 2 ms de CPU par requête, soit environ 90 req/s par worker et environ 1 000 req/s au total. On a plus de conteneurs, plus petits. La cible de l'autoscaler est de 60 req/s par réplica (environ 65 % de la capacité). Un réglage à 0,5 CPU et 6 workers donnait 150 req/s par worker pour le même total.
 
-Démonstrations validées le 2026-11-30 :
-- **Rampe jusqu'à 600 req/s** sur 150 s : montée de 1 à 5 réplicas en suivant la rampe, 100 % de réponses 2xx, p95 ≈ 90 ms, CPU du CT ≈ 65 %.
-- **Palier de 750 req/s** sur 5 réplicas : **150 req/s par worker**, 99,4 % de 2xx, p95 ≈ 95 ms, CPU de chaque worker ≈ 35 % (sur 50 % alloués).
+Démonstration validée le 2026-11-30 (0,25 CPU, rampe jusqu'à 700 req/s sur 120 s) : montée de 1 à **12 réplicas**. En fin de rampe, 694 req/s sont reçues, 100 % en 2xx, avec un p95 ≈ 90 ms et un CPU du CT ≈ 63 %. Pendant la montée, il y a quelques erreurs et un worker temporairement « malade » : la rampe va plus vite que l'autoscaler (10 à 20 s de délai Prometheus, plus le démarrage d'un conteneur). Pour les éviter, il faut une rampe plus lente ou une cible plus basse (50).
 
-⚠️ À 750 req/s, la charge du node Proxmox atteint environ 10 pour 8 vCPU, car le générateur, Traefik et les workers partagent le node avec les 18 CT. Garder ces paliers courts (une minute) et éviter de les lancer pendant les sauvegardes de la nuit.
+La page affiche la **capacité estimée** du réglage choisi, et un avertissement si le débit demandé ou la cible par réplica la dépasse.
+
+⚠️ À 700-750 req/s, la charge du node Proxmox atteint 10 à 12 pour 8 vCPU, car le générateur, Traefik et les workers partagent le node avec les 18 CT. Garder ces paliers courts (une minute) et éviter de les lancer pendant les sauvegardes de la nuit.
 
 Pour voir la saturation, il suffit de passer le CPU par requête à 20 ms : chaque worker tombe à environ 20 req/s, puis viennent les 503 de délestage et la latence en hausse.
 
