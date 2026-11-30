@@ -38,6 +38,8 @@ PROM_SERVICE = ENV("PROM_SERVICE", "workers@docker")
 PROM_INSTANCE = ENV("PROM_INSTANCE", "stress-01")
 HOST_INSTANCE = ENV("HOST_INSTANCE", "pve")
 HOST_MEMORY_MIN = float(ENV("HOST_MEMORY_MIN", "0.15"))
+# CPU time per request outside /work (Python HTTP server), measured: ~1.5 ms.
+WORKER_OVERHEAD_MS = float(ENV("WORKER_OVERHEAD_MS", "1.5"))
 AUTH_USER = ENV("CONSOLE_USER", "admin")
 AUTH_PASSWORD = ENV("CONSOLE_PASSWORD", "")
 CAP_REPLICAS = int(ENV("CAP_REPLICAS", "6"))
@@ -490,7 +492,8 @@ class Bench:
             "scaler": {**self.scaler, "desired": self.desired, "last_action": self.last_action,
                        "below_since": self.below_since},
             "caps": {"replicas": CAP_REPLICAS, "rps": CAP_RPS, "duration": CAP_DURATION, "host_mem_min": HOST_MEMORY_MIN,
-                     "worker_cpus": WORKER_CPUS, "worker_memory_mb": WORKER_MEMORY_MB},
+                     "worker_cpus": WORKER_CPUS, "worker_memory_mb": WORKER_MEMORY_MB,
+                     "worker_overhead_ms": WORKER_OVERHEAD_MS},
             "events": list(self.events)[-40:],
             "last": self.history[-1] if self.history else None,
         }

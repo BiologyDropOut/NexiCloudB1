@@ -81,6 +81,20 @@ if [[ "$left" -eq 0 ]]; then pass "no stopped worker left behind (AutoRemove)"; 
 ev=$(api GET /api/state | jq '[.events[] | select(.kind == "scale_up" or .kind == "scale_down")] | length')
 if (( ev >= 2 )); then pass "scale up and scale down events logged ($ev)"; else fail "scale events: $ev"; fi
 
+# Overload beyond the capacity (2 workers x 0.5 CPU at 20 ms = ~40 req/s, 200
+# sent): errors are expected, but the bench must recover by itself (regression
+# of 2026-11-30: no Traefik timeout, thousands of CLOSE-WAIT sockets, Traefik
+# stuck at 150 % CPU after the test).
+api POST /api/scaler '{"mode":"manuel","replicas":2}' >/dev/null
+api POST /api/load '{"profile":"palier","rps":200,"duration":20,"work_ms":20}' >/dev/null
+sleep 35
+tpid=$(pct exec "$CT" -- docker inspect -f '{{.State.Pid}}' stress-traefik-1)
+cw=$(pct exec "$CT" -- nsenter -t "$tpid" -n ss -tanH state close-wait | wc -l)
+th=$(pct exec "$CT" -- docker inspect -f '{{.State.Health.Status}}' stress-traefik-1)
+if (( cw < 20 )) && [[ "$th" == healthy ]]; then pass "after an overload (200 req/s for ~40 req/s of capacity): Traefik healthy, $cw CLOSE-WAIT socket(s)"; else fail "after an overload: Traefik $th, $cw CLOSE-WAIT sockets"; fi
+api POST /api/scaler '{"mode":"auto","min":1,"max":6,"target_rps":10,"cooldown":20}' >/dev/null
+for _ in $(seq 40); do [[ $(workers) -eq 1 ]] && break; sleep 3; done
+
 section "14.3 Page temps réel"
 sse=$(pct exec "$CLIENT" -- curl -s -N --max-time 3 -u "admin:$pw" "$URL/api/stream" || true)
 line=$(grep -m1 '^data: ' <<< "$sse" | cut -c7-)

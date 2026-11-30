@@ -118,6 +118,7 @@ footer { text-align: center; color: var(--ink-2); font-size: 11px; padding: 0 16
         <div class="progress" aria-label="avancement du test"><div id="prog"></div></div>
         <span class="hint" id="load-txt">aucun test</span>
       </div>
+      <div class="hint" id="capacity" style="margin-top:8px"></div>
       <div class="err" id="load-err"></div>
     </div>
     <div class="card">
@@ -330,6 +331,7 @@ function render(st) {
     $("s-min").value = sc.min; $("s-max").value = sc.max; $("s-target").value = sc.target_rps; $("s-cooldown").value = sc.cooldown; $("s-replicas").value = sc.replicas;
     $("f-profile").value = l.params.profile; $("f-rps").value = l.params.rps; $("f-duration").value = l.params.duration; $("f-work").value = l.params.work_ms;
   }
+  renderCapacity();
   // events
   const log = $("log");
   for (const e of st.events) if (e.t > lastEventT) {
@@ -343,6 +345,21 @@ function render(st) {
   // history
   if (st.last && (!history.length || st.last.t > history[history.length - 1].t)) { history.push(st.last); if (history.length > 300) history.shift(); redraw(); renderTable(); }
 }
+// Capacity of the bench for the request size and max replicas typed in the
+// forms: replicas x CPU / (CPU per request + server overhead).
+function renderCapacity() {
+  const ms = +$("f-work").value, rps = +$("f-rps").value;
+  const maxRep = scalerMode === "auto" ? +$("s-max").value : +$("s-replicas").value;
+  const per = lastCaps.worker_cpus * 1000 / (ms + (lastCaps.worker_overhead_ms || 1.5));
+  const total = per * maxRep, target = +$("s-target").value;
+  let txt = `Capacité estimée : ${fmt(per)} req/s par worker × ${maxRep} = <b>${fmt(total)} req/s</b>.`;
+  let color = "var(--ink-2)";
+  if (rps > total) { txt += ` ⚠ ${fmt(rps)} req/s demandées : saturation attendue (503, latence). Réduire le CPU par requête ou le débit.`; color = "var(--critical)"; }
+  else if (scalerMode === "auto" && target > per) { txt += ` ⚠ La cible de ${fmt(target)} req/s par réplica dépasse la capacité d'un worker : l'autoscaler montera trop tard.`; color = "var(--serious)"; }
+  $("capacity").innerHTML = txt; $("capacity").style.color = color;
+}
+["f-work", "f-rps", "s-max", "s-replicas", "s-target"].forEach(id => $(id).addEventListener("input", renderCapacity));
+
 function renderTable() {
   const rows = history.slice(-20).reverse();
   $("table").innerHTML = `<table><tr><th>heure</th><th>cible</th><th>reçu</th><th>2xx</th><th>p95 ms</th><th>erreurs/s</th><th>prêts</th><th>voulus</th><th>CPU %</th></tr>` +

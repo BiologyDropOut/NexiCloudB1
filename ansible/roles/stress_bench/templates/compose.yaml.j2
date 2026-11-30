@@ -20,6 +20,15 @@ services:
       - --ping=true
       - --ping.entrypoint=metrics
       - --log.level=WARN
+      # Never wait forever for a saturated worker: without these timeouts the
+      # requests pile up (thousands of CLOSE-WAIT sockets, Traefik spinning
+      # at 150 % CPU after the load test). Fail fast, the overload shows up as 5xx.
+      - --serversTransport.forwardingTimeouts.dialTimeout=2s
+      - --serversTransport.forwardingTimeouts.responseHeaderTimeout=5s
+      - --serversTransport.forwardingTimeouts.idleConnTimeout=30s
+      - --entryPoints.web.transport.respondingTimeouts.readTimeout=10s
+      - --entryPoints.web.transport.respondingTimeouts.writeTimeout=10s
+      - --entryPoints.web.transport.respondingTimeouts.idleTimeout=30s
     ports:
       - "{{ stress_bench_metrics_port }}:{{ stress_bench_metrics_port }}"   # Prometheus (monitor-01 only, firewall)
     volumes:
@@ -28,6 +37,7 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
+    cpus: 1.0     # a runaway Traefik cannot take the whole CT (and the node)
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:{{ stress_bench_metrics_port }}/ping"]
@@ -59,6 +69,7 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     mem_limit: 256m
+    cpus: 1.0     # load generator included
     restart: unless-stopped
     depends_on:
       traefik: {condition: service_healthy}
