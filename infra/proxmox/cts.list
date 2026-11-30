@@ -21,4 +21,4 @@
 132     ci-01           1024    10       --cores 2
 133     staging-01      2048    16       --cores 2 --features nesting=1,keyctl=1
 141     monitor-01      1536    16       --cores 2
-142     stress-01       1536    8        --cores 3 --features nesting=1,keyctl=1
+142     stress-01       1536    8        --cores 4 --features nesting=1,keyctl=1

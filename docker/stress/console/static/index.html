@@ -108,9 +108,9 @@ footer { text-align: center; color: var(--ink-2); font-size: 11px; padding: 0 16
             <option value="pic">Pic (×5 au milieu)</option>
             <option value="vagues">Vagues (3 cycles)</option>
           </select></label>
-        <label>Débit max (req/s)<input id="f-rps" type="number" min="1" value="60"></label>
+        <label>Débit max (req/s)<input id="f-rps" type="number" min="1" value="500"></label>
         <label>Durée (s)<input id="f-duration" type="number" min="10" value="180"></label>
-        <label>CPU par requête (ms)<input id="f-work" type="number" min="0" max="200" value="20"></label>
+        <label>CPU par requête (ms)<input id="f-work" type="number" min="0" max="200" value="2"></label>
       </div>
       <div class="buttons">
         <button class="primary" id="b-start">Lancer</button>
@@ -170,7 +170,7 @@ footer { text-align: center; color: var(--ink-2); font-size: 11px; padding: 0 16
       <p class="hint" style="font-size:13px">Le générateur envoie des requêtes <code>/work</code> qui consomment chacune du CPU. Traefik les répartit sur les conteneurs <em>prêts</em>.
       Toutes les 4 s, l'autoscaler lit dans Prometheus le débit reçu par Traefik et vise <code>débit ÷ cible par réplica</code> réplicas.
       Il ajoute des conteneurs tout de suite. Il n'en retire qu'après le délai de réduction : on vide d'abord le conteneur (SIGTERM, healthcheck en échec), puis on le supprime.</p>
-      <p class="hint" style="font-size:13px">Chaque réplica est limité à 0,25 CPU : au-delà de la capacité, la latence monte, puis chaque worker refuse ce qui dépasse 16 requêtes simultanées (503).
+      <p class="hint" style="font-size:13px">Chaque réplica est limité à 0,5 CPU, soit environ 150 req/s à 2 ms de CPU par requête. Au-delà, la latence monte, puis le worker refuse ce qui dépasse 8 requêtes simultanées (503).
       La charge s'arrête toute seule si la RAM disponible du node passe sous 15 %.</p>
       <details><summary>Tableau des 20 dernières mesures</summary><div id="table"></div></details>
     </div>
@@ -191,6 +191,7 @@ const STATES = {
   created: { label: "créé", color: "var(--neutral)", icon: "○" },
 };
 const EV_ICON = { scale_up: "▲", scale_down: "▼", pret: "●", start: "◔", stop: "◑", destroy: "✕", erreur: "!", garde: "!", charge: "»", reglage: "⚙", drain: "◑", demarrage: "·" };
+let lastCaps = { worker_cpus: 0.5, worker_memory_mb: 64 };
 let history = [], lastEventT = 0, formInit = false, scalerMode = "auto";
 
 // ---------------------------------------------------------------- charts
@@ -280,17 +281,18 @@ function renderContainers(list, perWorker) {
     el.style.borderLeftColor = s.color;
     el.innerHTML = `<div class="n" title="${c.name}">${c.name.replace("stress-worker-", "worker-")}</div>
       <div class="st"><span style="color:${s.color}">${s.icon}</span>${s.label} · ${age < 90 ? fmt(age) + " s" : fmt(age / 60) + " min"}</div>
-      <div class="m"><span>CPU</span><div class="bar"><div style="width:${Math.min(100, (c.cpu || 0) / 25 * 100)}%"></div></div><span class="num">${fmt(c.cpu, 0)} %</span>
-      <span>RAM</span><div class="bar"><div style="width:${Math.min(100, (c.mem_mb || 0) / 64 * 100)}%"></div></div><span class="num">${fmt(c.mem_mb, 0)} Mo</span>
+      <div class="m"><span>CPU</span><div class="bar"><div style="width:${Math.min(100, (c.cpu || 0) / (lastCaps.worker_cpus * 100) * 100)}%"></div></div><span class="num">${fmt(c.cpu, 0)} %</span>
+      <span>RAM</span><div class="bar"><div style="width:${Math.min(100, (c.mem_mb || 0) / lastCaps.worker_memory_mb * 100)}%"></div></div><span class="num">${fmt(c.mem_mb, 0)} Mo</span>
       <span>Débit</span><span></span><span class="num">${fmt(rps, 1)} req/s</span></div>`;
   }
-  $("ct-count").textContent = `· ${list.length} (limite 0,25 CPU et 64 Mo chacun)`;
+  $("ct-count").textContent = `· ${list.length} (limite ${fmt(lastCaps.worker_cpus, 2)} CPU et ${lastCaps.worker_memory_mb} Mo chacun)`;
 }
 
 // ---------------------------------------------------------------- state
 function pill(id, color, text) { const p = $(id); p.querySelector(".dot").style.background = color; p.lastChild.textContent = text; }
 function render(st) {
   const p = st.prom, l = st.load, sc = st.scaler, cl = st.client;
+  if (st.caps && st.caps.worker_cpus) lastCaps = st.caps;
   pill("p-prom", p.ok ? "var(--good)" : "var(--critical)", p.ok ? "Prometheus OK" : "Prometheus injoignable");
   const avail = p.host_mem_avail;
   pill("p-host", avail == null ? "var(--neutral)" : avail < st.caps.host_mem_min ? "var(--critical)" : avail < 0.25 ? "var(--warn)" : "var(--good)",

@@ -2,7 +2,7 @@
 
 GET /work?ms=N  -> busy loop of N ms of CPU time (0-500), JSON answer
 GET /health     -> 200, or 503 once draining
-More than MAX_CONCURRENT (4) requests in progress -> 503 at once (load shedding:
+More than MAX_CONCURRENT (8) requests in progress -> 503 at once (load shedding:
 the worker stays healthy and the overload shows up as errors).
 SIGTERM         -> drain: /health fails, keep serving DRAIN_SECONDS, then exit
 """
@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlparse
 
 HOST = socket.gethostname()
 DRAIN_SECONDS = float(os.environ.get("DRAIN_SECONDS", "10"))
-MAX_CONCURRENT = int(os.environ.get("MAX_CONCURRENT", "4"))
+MAX_CONCURRENT = int(os.environ.get("MAX_CONCURRENT", "8"))
 # Docker healthcheck without starting a Python process (it would compete for
 # the same 0.25 CPU): a heartbeat file and a draining flag in /dev/shm.
 HEARTBEAT, DRAIN_FLAG = "/dev/shm/alive", "/dev/shm/draining"

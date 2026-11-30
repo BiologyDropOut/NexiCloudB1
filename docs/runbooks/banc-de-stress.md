@@ -6,7 +6,7 @@ Le banc permet de stresser l'infrastructure depuis une page web. On y voit en te
 
 | Élément | Valeur |
 |---|---|
-| CT | `stress-01`, CTID 142, `10.10.10.142`, 3 vCPU, 1,5 Go, Docker (`nesting=1,keyctl=1`) |
+| CT | `stress-01`, CTID 142, `10.10.10.142`, 4 vCPU, 1,5 Go, Docker (`nesting=1,keyctl=1`) |
 | URL | `https://stress.nexicloud.sio` (HAProxy, réseau maison et réseau interne uniquement, 403 ailleurs) |
 | Compte | `admin`. Le mot de passe est `vault_stress_console_password` dans le vault (et dans Passbolt une fois la phase 13.3 faite). |
 | Code | `docker/stress/` (images), rôle `ansible/roles/stress_bench`, playbook `ansible/playbooks/stress.yml` |
@@ -30,9 +30,9 @@ flowchart LR
   console -->|"PromQL /api/v1/query"| prometheus
 ```
 
-- **Workers** (`docker/stress/worker`). Chaque requête `GET /work?ms=N` consomme N ms de temps CPU. Chaque conteneur est limité à **0,25 CPU** et 64 Mo, en lecture seule, sans capacités, avec `no-new-privileges`.
-  - Au-delà de **4 requêtes simultanées**, le worker répond aussitôt 503 : c'est du délestage. La surcharge apparaît ainsi comme des erreurs, et le conteneur reste sain.
-  - Le healthcheck Docker tourne toutes les 2 s (toutes les secondes au démarrage). Il ne lance pas de processus Python, dont le démarrage consommerait le même quota de 0,25 CPU : il contrôle un battement de cœur et un drapeau de drain dans `/dev/shm`.
+- **Workers** (`docker/stress/worker`). Chaque requête `GET /work?ms=N` consomme N ms de temps CPU. Chaque conteneur est limité à **0,5 CPU** et 64 Mo, en lecture seule, sans capacités, avec `no-new-privileges`.
+  - Au-delà de **8 requêtes simultanées**, le worker répond aussitôt 503 : c'est du délestage. La surcharge apparaît ainsi comme des erreurs, et le conteneur reste sain.
+  - Le healthcheck Docker tourne toutes les 2 s (toutes les secondes au démarrage). Il ne lance pas de processus Python, dont le démarrage consommerait le même quota de CPU : il contrôle un battement de cœur et un drapeau de drain dans `/dev/shm`.
 - **Traefik** ne route que vers les conteneurs *healthy* qui portent le label `nexicloud.stress=worker`. Un middleware `retry` (2 tentatives) masque les erreurs pendant un drain.
 - **Console** (`docker/stress/console`). Un seul processus asyncio fait trois boucles :
   1. le **générateur de charge**, qui suit un profil (palier, rampe, pic ×5, vagues) ;
@@ -52,7 +52,7 @@ flowchart LR
 
 ## Garde-fous
 
-- Plafonds appliqués côté serveur, quoi que la page envoie : 10 réplicas, 400 req/s, 900 s par test, 200 ms de CPU par requête.
+- Plafonds appliqués côté serveur, quoi que la page envoie : 6 réplicas (6 × 0,5 CPU, il reste 1 vCPU pour la console et Traefik), 1 000 req/s, 900 s par test, 200 ms de CPU par requête.
 - **RAM du node** : un test est refusé, et un test en cours est arrêté, si la RAM disponible du node Proxmox passe sous 15 % (règle de `CLAUDE.md`).
 - La console demande un mot de passe (Basic auth, derrière TLS). Les POST n'acceptent que du `application/json`, ce qu'un formulaire d'un autre site ne peut pas envoyer : c'est la protection contre le CSRF.
 - Pare-feu (`ansible/group_vars/stress.yml`) : le port 8000 (console) est réservé aux load-balancers, le port 8082 (métriques) à `monitor-01`. Le port 80 de Traefik n'est pas publié : seule la console l'atteint, par le réseau Docker interne.
@@ -68,11 +68,23 @@ flowchart LR
    - les courbes comparent la cible du générateur et le débit servi selon Prometheus. Le débit mesuré a 10 à 20 s de retard, à cause du scrape et de la fenêtre `rate` ;
    - au-delà de la capacité (≈ 0,25 CPU ÷ CPU par requête, par réplica), la latence p95 monte et des 5xx apparaissent.
 
-Capacité d'un réplica : 0,25 CPU ÷ 20 ms ≈ 12 req/s. La cible par défaut est de **8 req/s par réplica**, soit environ 65 % de la capacité, comme une cible CPU de HPA.
+Capacité d'un réplica ≈ `CPU alloué ÷ (CPU par requête + ~1,5 ms de surcoût Python)`. Mesures sur un worker seul à 150 req/s (2026-11-30) :
 
-Démonstration validée le 2026-11-29 : profil *rampe*, 60 req/s, 150 s, 20 ms de CPU, cible de 8, max 8. On monte de 1 à 8 réplicas en suivant la rampe, avec 100 % de réponses 2xx, une latence p95 d'environ 200 ms et un CPU du CT à environ 65 %. On redescend à 1 réplica environ 30 s après la fin.
+| CPU du worker | 20 ms/requête | 5 ms/requête | 2 ms/requête |
+|---|---|---|---|
+| 0,25 | 10 req/s | 32 req/s | 89 req/s |
+| **0,5 (réglage retenu)** | 20 req/s | 85 req/s | **147 req/s** |
+| 1,0 | 44 req/s | 143 req/s | 148 req/s |
 
-Pour voir la saturation, passer à 120 req/s : le max de 8 réplicas est atteint, puis viennent les 503 de délestage et une latence en hausse.
+Réglage par défaut : **0,5 CPU par worker et 2 ms de CPU par requête, soit environ 150 req/s par worker**. La cible de l'autoscaler est de 100 req/s par réplica (environ 65 % de la capacité), avec 5 réplicas au maximum.
+
+Démonstrations validées le 2026-11-30 :
+- **Rampe jusqu'à 600 req/s** sur 150 s : montée de 1 à 5 réplicas en suivant la rampe, 100 % de réponses 2xx, p95 ≈ 90 ms, CPU du CT ≈ 65 %.
+- **Palier de 750 req/s** sur 5 réplicas : **150 req/s par worker**, 99,4 % de 2xx, p95 ≈ 95 ms, CPU de chaque worker ≈ 35 % (sur 50 % alloués).
+
+⚠️ À 750 req/s, la charge du node Proxmox atteint environ 10 pour 8 vCPU, car le générateur, Traefik et les workers partagent le node avec les 18 CT. Garder ces paliers courts (une minute) et éviter de les lancer pendant les sauvegardes de la nuit.
+
+Pour voir la saturation, il suffit de passer le CPU par requête à 20 ms : chaque worker tombe à environ 20 req/s, puis viennent les 503 de délestage et la latence en hausse.
 
 ## Exploitation
 

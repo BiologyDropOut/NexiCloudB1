@@ -32,7 +32,7 @@ PROM_URL = ENV("PROM_URL", "http://10.10.10.141:9090")
 TARGET_URL = ENV("TARGET_URL", "http://traefik/work")
 WORKER_IMAGE = ENV("WORKER_IMAGE", "nexicloud/stress-worker:latest")
 WORKER_NETWORK = ENV("WORKER_NETWORK", "stress_workers")
-WORKER_CPUS = float(ENV("WORKER_CPUS", "0.25"))
+WORKER_CPUS = float(ENV("WORKER_CPUS", "0.5"))
 WORKER_MEMORY_MB = int(ENV("WORKER_MEMORY_MB", "64"))
 PROM_SERVICE = ENV("PROM_SERVICE", "workers@docker")
 PROM_INSTANCE = ENV("PROM_INSTANCE", "stress-01")
@@ -40,8 +40,8 @@ HOST_INSTANCE = ENV("HOST_INSTANCE", "pve")
 HOST_MEMORY_MIN = float(ENV("HOST_MEMORY_MIN", "0.15"))
 AUTH_USER = ENV("CONSOLE_USER", "admin")
 AUTH_PASSWORD = ENV("CONSOLE_PASSWORD", "")
-CAP_REPLICAS = int(ENV("CAP_REPLICAS", "10"))
-CAP_RPS = int(ENV("CAP_RPS", "400"))
+CAP_REPLICAS = int(ENV("CAP_REPLICAS", "6"))
+CAP_RPS = int(ENV("CAP_RPS", "1000"))
 CAP_DURATION = int(ENV("CAP_DURATION", "900"))
 MAX_INFLIGHT = int(ENV("MAX_INFLIGHT", "300"))
 LABEL = "nexicloud.stress"
@@ -193,7 +193,7 @@ class LoadGenerator:
         self.session = None
         self.task = None
         self.running = False
-        self.params = {"profile": "rampe", "rps": 60, "duration": 180, "work_ms": 20}
+        self.params = {"profile": "rampe", "rps": 500, "duration": 180, "work_ms": 2}
         self.started = 0.0
         self.target = 0.0
         self.inflight = 0
@@ -301,7 +301,7 @@ class Bench:
         self.docker = Docker()
         self.prom = Prometheus()
         self.load = LoadGenerator()
-        self.scaler = {"mode": "auto", "min": 1, "max": 8, "target_rps": 8, "cooldown": 30, "replicas": 2}
+        self.scaler = {"mode": "auto", "min": 1, "max": 5, "target_rps": 100, "cooldown": 30, "replicas": 2}
         self.desired = 1
         self.below_since = None
         self.containers = {}  # id -> info
@@ -405,9 +405,10 @@ class Bench:
             if self.desired != current:
                 await self.scale_to(self.desired, "mode manuel")
             return
-        rps = self.prom.values["rps"] if self.prom.ok else None
+        # Prometheus reachable but no series (Traefik restarted, no request yet):
+        # no demand. Prometheus unreachable: no measure, keep the replicas.
+        rps = (self.prom.values["rps"] or 0.0) if self.prom.ok else None
         if rps is None:
-            # No measure (Prometheus down or no traffic yet): keep at least the minimum.
             self.desired = max(current, s["min"])
             if current < s["min"]:
                 await self.scale_to(s["min"], "minimum")
@@ -488,7 +489,8 @@ class Bench:
                      "inflight": self.load.inflight, "totals": dict(self.load.totals), "stop_reason": self.load.stop_reason},
             "scaler": {**self.scaler, "desired": self.desired, "last_action": self.last_action,
                        "below_since": self.below_since},
-            "caps": {"replicas": CAP_REPLICAS, "rps": CAP_RPS, "duration": CAP_DURATION, "host_mem_min": HOST_MEMORY_MIN},
+            "caps": {"replicas": CAP_REPLICAS, "rps": CAP_RPS, "duration": CAP_DURATION, "host_mem_min": HOST_MEMORY_MIN,
+                     "worker_cpus": WORKER_CPUS, "worker_memory_mb": WORKER_MEMORY_MB},
             "events": list(self.events)[-40:],
             "last": self.history[-1] if self.history else None,
         }
@@ -594,7 +596,7 @@ async def api_scaler(request):
         if body["mode"] not in ("auto", "manuel"):
             raise web.HTTPBadRequest(text=json.dumps({"error": "mode invalide"}), content_type="application/json")
         s["mode"] = body["mode"]
-    for key, lo, hi in (("min", 0, CAP_REPLICAS), ("max", 1, CAP_REPLICAS), ("target_rps", 1, 200),
+    for key, lo, hi in (("min", 0, CAP_REPLICAS), ("max", 1, CAP_REPLICAS), ("target_rps", 1, 500),
                         ("cooldown", 5, 600), ("replicas", 0, CAP_REPLICAS)):
         if key in body:
             s[key] = num(body, key, lo, hi)

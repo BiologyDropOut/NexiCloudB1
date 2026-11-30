@@ -10,10 +10,11 @@ stress_bench_console_user: admin
 stress_bench_console_password: "{{ vault_stress_console_password }}"
 stress_bench_prometheus_url: "http://{{ hostvars['monitor-01'].ansible_host }}:9090"
 # Guards (hard caps enforced by the console, whatever the page sends).
-stress_bench_cap_replicas: 10
-stress_bench_cap_rps: 400
+stress_bench_cap_replicas: 6     # 6 x 0.5 CPU: leaves 1 vCPU to the console and Traefik
+stress_bench_cap_rps: 1000
 stress_bench_cap_duration: 900
-stress_bench_worker_cpus: 0.25
+# 0.5 CPU: about 150 req/s per worker at 2 ms of CPU per request (measured).
+stress_bench_worker_cpus: 0.5
 stress_bench_worker_memory_mb: 64
 # Image tags = hash of their sources: a change rebuilds, nothing else does.
 stress_bench_worker_tag: >-
