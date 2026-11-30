@@ -233,16 +233,16 @@ Demande du client (2026-11-29) : une plateforme Passbolt où sont enregistrés t
   - Pare-feu nftables (rôle `firewall`), sauvegarde `vzdump` dans le job des CT critiques, et sonde blackbox.
   - **Acceptation** (`tests/phase-13.sh`) : `healthcheck/status.json` répond 200 depuis `test-01`, le healthcheck Passbolt ne signale aucune erreur, 403 depuis un autre réseau, et `changed=0` à la 2ᵉ exécution.
 
-- [ ] **13.2 Comptes**
+- [x] **13.2 Comptes**
   - Administrateur humain `paulrousseliere@orange.fr` : lien d'inscription remis directement (pas de SMTP). L'inscription se fait dans le navigateur, avec l'extension Passbolt (la clé privée est générée sur le poste).
   - Compte technique `ansible@nexicloud.sio`, rôle `user` (moindre privilège : suffisant pour créer, partager et mettre à jour des secrets) : sa clé GPG est générée sur `ansible-01` et ne le quitte pas. Sa phrase de passe est dans le vault.
   - **Acceptation** : les deux comptes sont actifs, et le compte technique se connecte avec `go-passbolt-cli`.
 
-- [ ] **13.3 Import de tous les mots de passe**
+- [x] **13.3 Import de tous les mots de passe**
   - Playbook `passbolt_sync.yml` : tous les secrets du vault Ansible, le token API Proxmox et le mot de passe du vault, rangés dans un dossier « NexiCloud PoC » et partagés avec l'administrateur humain (propriétaire).
   - **Acceptation** : chaque secret attendu existe une seule fois dans Passbolt, un secret déchiffré est identique à celui du vault, et une 2ᵉ exécution ne change rien.
 
-- [ ] **13.4 Documentation et non-régression**
+- [x] **13.4 Documentation et non-régression**
   - Runbook `docs/runbooks/passbolt.md` (accès, extension, sauvegarde et restauration, rotation d'un secret). Mise à jour du README, du plan d'adressage, de l'architecture et du document RGPD.
   - **Acceptation** : `tests/run_all.sh` entièrement vert (phases 0 à 13). Issues GitHub fermées et milestone terminé.
 
@@ -266,6 +266,6 @@ Demande du client (2026-11-29) : une page qui permet de stresser l'infrastructur
   - Profils de charge : palier, rampe, pic, vagues. Grille des conteneurs avec leur état (démarrage, prêt, drain, supprimé), leur CPU, leur RAM et leur débit. Courbes du débit, des réplicas, de la latence p95 et du CPU, avec un journal des événements Docker (flux SSE).
   - **Acceptation** : le flux SSE émet l'état complet, avec les conteneurs, les mesures Prometheus et les événements.
 
-- [ ] **14.4 Documentation et non-régression**
+- [x] **14.4 Documentation et non-régression**
   - Runbook `docs/runbooks/banc-de-stress.md`. Mise à jour du README, du plan d'adressage, de l'architecture et du rapport de tests.
   - **Acceptation** : `tests/run_all.sh` entièrement vert. Issues fermées et milestone terminé.

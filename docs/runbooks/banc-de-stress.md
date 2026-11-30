@@ -107,7 +107,8 @@ Les images sont taguées par l'empreinte de leurs sources. Une modification de `
 | Symptôme | Cause probable | Action |
 |---|---|---|
 | Pastille « Prometheus injoignable » | règle 9090 sur `monitor-01`, ou Prometheus arrêté | `tests/phase-08.sh` ; vérifier `ansible/group_vars/monitoring.yml` |
-| Débit mesuré à « – » | aucune requête encore vue par Traefik, ou job `traefik_stress` down | `up{job="traefik_stress"}` dans Prometheus |
+| Débit mesuré à « – » | job `traefik_stress` down (sans requête, le débit vaut 0) | `up{job="traefik_stress"}` dans Prometheus |
 | Les réplicas ne montent pas | mode manuel, ou max atteint | panneau Autoscaler |
-| 502 / 504 en rafale | CPU du CT saturé (3 vCPU pour la console, Traefik et les workers) | baisser le débit ou le CPU par requête |
+| Page injoignable après un test au-delà de la capacité | Traefik saturé (connexions CLOSE-WAIT) ; corrigé par les délais Traefik du 2026-11-30 | `pct exec 142 -- /opt/stress/stress.sh compose restart traefik` |
+| 502 / 504 en rafale | CPU du CT saturé (4 vCPU pour la console, Traefik et les workers) | baisser le débit ou le CPU par requête |
 | « test refusé : RAM du node » | RAM disponible du node < 15 % | libérer de la RAM, voir `docs/blocages.md` |

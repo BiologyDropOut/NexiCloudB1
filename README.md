@@ -154,5 +154,5 @@ Un seul node, donc aucune tolérance à sa panne. Sauvegardes sur la même machi
 | 10 : Sécurité | ✅ terminée (tag `phase-10-security`) |
 | 11 : RGPD et documentation | ✅ terminée (tag `phase-11-docs`) |
 | 12 : Reproductibilité | ✅ terminée (release `v1.0`) |
-| 13 : Passbolt | 🚧 13.1 serveur ✅. Restent les comptes, l'import des secrets et la documentation (milestone GitHub « Phase 13 : Passbolt ») |
-| 14 : Banc de stress | 🚧 14.1 à 14.3 ✅. Reste la non-régression complète (milestone GitHub « Phase 14 : Banc de stress ») |
+| 13 : Passbolt | ✅ terminée (tag `phase-13-passbolt`) |
+| 14 : Banc de stress | ✅ terminée (tag `phase-14-stress`) |
