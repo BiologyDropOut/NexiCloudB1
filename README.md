@@ -156,3 +156,4 @@ Un seul node, donc aucune tolérance à sa panne. Sauvegardes sur la même machi
 | 12 : Reproductibilité | ✅ terminée (release `v1.0`) |
 | 13 : Passbolt | ✅ terminée (tag `phase-13-passbolt`) |
 | 14 : Banc de stress | ✅ terminée (tag `phase-14-stress`) |
+| 15 : Schéma de l'infrastructure | ✅ terminée (tag `phase-15-schema`), `https://infra.nexicloud.sio`, runbook [schema-infra](docs/runbooks/schema-infra.md) |

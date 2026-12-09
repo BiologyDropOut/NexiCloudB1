@@ -269,3 +269,16 @@ Demande du client (2026-11-29) : une page qui permet de stresser l'infrastructur
 - [x] **14.4 Documentation et non-régression**
   - Runbook `docs/runbooks/banc-de-stress.md`. Mise à jour du README, du plan d'adressage, de l'architecture et du rapport de tests.
   - **Acceptation** : `tests/run_all.sh` entièrement vert. Issues fermées et milestone terminé.
+
+## Phase 15 : Schéma de l'infrastructure (tag `phase-15-schema`)
+
+Demande du client (2026-12-09) : un schéma de l'infrastructure Proxmox consultable sur une page web, protégée par des identifiants rangés dans le coffre Passbolt (compte `RootPaul2`).
+
+- [x] **15.1 Page du schéma**
+  - Page statique (`ansible/roles/haproxy/files/infra/`) : schéma SVG du réseau et des 19 CT par zone, tableaux des CT, des sites HAProxy, des ports redirigés et du stockage.
+  - Servie par HAProxy (`http-request return`) sur `https://infra.nexicloud.sio`, réservée au réseau maison et au réseau interne (403 sinon), avec authentification Basic (`userlist`, hash SHA-512 calculé sur les load-balancers). Pas de nouveau CT ni de nouveau port. Nom DNS (vues interne et maison) et SAN du certificat ajoutés.
+  - **Acceptation** (`tests/phase-15.sh`) : 401 sans mot de passe ou avec un mauvais, 200 avec, 403 depuis un autre réseau. Pas de mot de passe en clair sur les load-balancers. Chaque CT de `cts.list` figure sur le schéma. On obtient `changed=0` à la 2ᵉ exécution.
+
+- [x] **15.2 Identifiants dans Passbolt**
+  - `vault_infra_map_password` (règles du générateur Passbolt : 18 caractères, 4 classes) dans le vault, importé par `passbolt_sync.yml` dans le dossier « NexiCloud PoC », avec l'utilisateur et l'URL, et partagés avec l'administrateur.
+  - **Acceptation** : le secret existe une seule fois, il est identique au vault et l'administrateur en est propriétaire. Runbook `docs/runbooks/schema-infra.md`. `tests/run_all.sh` entièrement vert.

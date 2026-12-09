@@ -16,7 +16,7 @@ Passbolt CE est le coffre où sont rangés **tous les secrets du PoC** : les var
 
 | Compte | Rôle | Clé privée | Usage |
 |---|---|---|---|
-| `paulrousseliere@orange.fr` | admin | dans l'extension du navigateur de l'administrateur (jamais sur le serveur) | humain : consultation, administration |
+| `nouvelle.adresse@exemple2.com` (variable `passbolt_admin`, depuis le 2026-12-09) | admin | dans l'extension du navigateur de l'administrateur (jamais sur le serveur) | humain : consultation, administration |
 | `ansible@nexicloud.sio` | user (moindre privilège) | `/home/nexiadmin/.passbolt/ansible.key.asc` sur `ansible-01` (0600). Phrase de passe : `vault_passbolt_bot_passphrase` | automatisation : import et mise à jour des secrets |
 
 Il n'y a pas de serveur SMTP dans le PoC. Les liens d'inscription et de récupération sont donc remis directement : `passbolt_accounts.yml` affiche le lien tant que l'inscription n'est pas terminée.
@@ -104,7 +104,7 @@ Cette procédure a été utilisée le 2026-11-29, après une phrase de passe mal
 ```bash
 # 1. Technical account temporarily admin (the CLI impersonates an existing admin)
 pct exec 103 -- /opt/passbolt/passbolt.sh cake passbolt user_promote_to_administrator -q \
-  -a paulrousseliere@orange.fr -u ansible@nexicloud.sio
+  -a nouvelle.adresse@exemple2.com -u ansible@nexicloud.sio
 # 2. It deletes the locked account (go-passbolt-cli on ansible-01)
 passbolt delete user --id <id from: ./passbolt.sh sql "SELECT id, username FROM users">
 # 3. Re-registration + technical account back to "user" (enforced by the playbook)

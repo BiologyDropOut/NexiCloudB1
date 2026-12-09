@@ -40,6 +40,16 @@ haproxy_restricted_services:
     port: 8000
     check: /healthz
 haproxy_metrics_port: 8405
+# Infrastructure map (phase 15): static page served by HAProxy itself
+# (http-request return), home LAN and internal network only, basic auth.
+# Each file must fit in one buffer (tune.bufsize 16 KiB, headers included).
+haproxy_infra_host: infra.nexicloud.sio
+haproxy_infra_dir: /etc/haproxy/infra
+haproxy_infra_user: RootPaul2
+# Password in the vault (and in Passbolt). HAProxy only gets its SHA-512 crypt
+# hash, computed on the load-balancer with a fixed salt (idempotent).
+haproxy_infra_password: "{{ vault_infra_map_password }}"
+haproxy_infra_salt: nexicloudinfra15
 # TLS (task 10.1): certificate issued by the internal CA on the controller,
 # private key generated on each load-balancer (it never leaves it).
 haproxy_tls_dir: /etc/haproxy/certs
@@ -53,6 +63,7 @@ haproxy_tls_names:
   - monitor.nexicloud.sio
   - passbolt.nexicloud.sio
   - stress.nexicloud.sio
+  - infra.nexicloud.sio
   - corp-vip.nexicloud.sio
 # VIP, host address (port forwards) and the load-balancer's own address (stats).
 haproxy_tls_ips: ["10.10.10.110", "192.168.1.222", "{{ ansible_host }}"]

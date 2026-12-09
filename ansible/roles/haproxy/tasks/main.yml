@@ -14,6 +14,30 @@
     mode: "0644"
   notify: Reload haproxy
 
+- name: Infrastructure map directory (phase 15)
+  ansible.builtin.file:
+    path: "{{ haproxy_infra_dir }}"
+    state: directory
+    mode: "0755"
+
+# Loaded when the configuration is parsed: a change needs a reload.
+- name: Infrastructure map page
+  ansible.builtin.copy:
+    src: "infra/{{ item }}"
+    dest: "{{ haproxy_infra_dir }}/{{ item }}"
+    mode: "0644"
+  loop: [index.html, app.js]
+  notify: Reload haproxy
+
+- name: Hash of the infrastructure map password
+  ansible.builtin.command:
+    argv: [openssl, passwd, -6, -salt, "{{ haproxy_infra_salt }}", -stdin]
+    stdin: "{{ haproxy_infra_password }}"
+  register: haproxy_infra_hash
+  changed_when: false
+  check_mode: false
+  no_log: true
+
 - name: Configure HAProxy
   ansible.builtin.template:
     src: haproxy.cfg.j2

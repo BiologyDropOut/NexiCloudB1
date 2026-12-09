@@ -3,7 +3,8 @@
 passbolt_url: https://passbolt.nexicloud.sio
 # Human administrator: registers in the browser (Passbolt extension), with the
 # link printed by passbolt_accounts.yml (no SMTP in the PoC).
-passbolt_admin: {email: paulrousseliere@orange.fr, first: Admin, last: NexiCloud, role: admin}
+# Account changed on 2026-12-09 (request of the administrator): the one he uses.
+passbolt_admin: {email: nouvelle.adresse@exemple2.com, first: Admin, last: NexiCloud, role: admin}
 # Technical account used by Ansible: its key is generated on ansible-01 and
 # never leaves it. Role "user" is enough to create, share and update secrets.
 passbolt_bot: {email: ansible@nexicloud.sio, first: Ansible, last: Automation, role: user}
@@ -43,3 +44,4 @@ passbolt_secret_meta:
   vault_passbolt_db_password: {name: MariaDB Passbolt, username: passbolt}
   vault_stress_console_password: {name: Console banc de stress, username: admin, uri: "https://stress.nexicloud.sio"}
   vault_passbolt_bot_passphrase: {name: Passbolt compte technique (phrase de passe GPG), username: ansible@nexicloud.sio, uri: "https://passbolt.nexicloud.sio"}
+  vault_infra_map_password: {name: Schéma de l'infrastructure Proxmox, username: RootPaul2, uri: "https://infra.nexicloud.sio"}

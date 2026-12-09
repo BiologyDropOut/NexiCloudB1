@@ -6,6 +6,8 @@ source "$(dirname "$0")/lib.sh"
 
 PB=103 CLIENT=100 VIP=10.10.10.110
 URL=https://passbolt.nexicloud.sio
+# Human administrator: read from the Ansible variables (single source of truth).
+ADMIN=$(sed -n 's/^passbolt_admin: {email: \([^,]*\),.*/\1/p' "$REPO_ROOT/ansible/group_vars/all/passbolt.yml")
 pb() { pct exec "$PB" -- /opt/passbolt/passbolt.sh "$@"; }
 
 section "13.1 Serveur Passbolt"
@@ -50,7 +52,7 @@ if [[ "$probe" == 1 ]]; then pass "blackbox probe of Passbolt UP in Prometheus";
 
 section "13.2 Comptes"
 accounts=$(pb sql "SELECT u.username, u.active, r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.deleted = 0" 2>/dev/null || true)
-for want in "ansible@nexicloud.sio	1	user" "paulrousseliere@orange.fr	1	admin"; do
+for want in "ansible@nexicloud.sio	1	user" "$ADMIN	1	admin"; do
   if grep -qxF "$want" <<< "$accounts"; then pass "account active with its role: ${want//	/ }"; else fail "account not active: ${want%%	*} ($(grep -F "${want%%	*}" <<< "$accounts" | tr '\t' ' '))"; fi
 done
 assert_cmd "technical account key on ansible-01 only (0600, not on passbolt-01)" bash -c \
@@ -81,7 +83,7 @@ bot=$(ansible-vault view --vault-password-file /root/.config/nexicloud/vault_pas
 got=$(pct exec 102 -- env PW="$bot" sh -c '/usr/local/bin/passbolt --serverAddress https://passbolt.nexicloud.sio --userPrivateKeyFile /home/nexiadmin/.passbolt/ansible.key.asc --mfaMode none --userPassword="$PW" list resource -j --column name --column password' \
   | jq -r '.[] | select(.name == "Grafana (admin)") | .password' | sha256sum)
 if [[ "$v" == "$got" ]]; then pass "decrypted « Grafana (admin) » = vault_grafana_admin_password"; else fail "decrypted secret differs from the vault"; fi
-admin=$(pb sql "SELECT id FROM users WHERE username = 'paulrousseliere@orange.fr' AND active = 1 AND deleted = 0" 2>/dev/null || true)
+admin=$(pb sql "SELECT id FROM users WHERE username = '$ADMIN' AND active = 1 AND deleted = 0" 2>/dev/null || true)
 shared=$(pb sql "SELECT COUNT(*) FROM permissions WHERE aro_foreign_key = '${admin:-none}' AND type = 15 AND aco = 'Resource'" 2>/dev/null || echo 0)
 if [[ -n "$admin" && "$shared" -ge "$want" ]]; then pass "all $want secrets shared with the administrator (owner)"; else fail "shared with the administrator: ${shared:-0}/$want (registration done: ${admin:+yes}${admin:-no})"; fi
 

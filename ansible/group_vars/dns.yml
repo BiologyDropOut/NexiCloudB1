@@ -40,10 +40,11 @@ unbound_services:
   - {name: monitor, ip: 10.10.10.110}   # Grafana through HAProxy (LAN + internal only)
   - {name: passbolt, ip: 10.10.10.110}   # Passbolt through HAProxy (LAN + internal only)
   - {name: stress, ip: 10.10.10.110}   # stress console through HAProxy (LAN + internal only)
+  - {name: infra, ip: 10.10.10.110}   # infrastructure map, served by HAProxy (LAN + internal, password)
 
 # Home LAN view (validated deviation from 2.1, docs/runbooks/dns.md): only the
 # services exposed by port forwards, all on the host IP.
 unbound_home_view:
   networks: [192.168.1.0/24]
   address: 192.168.1.222
-  services: [www, boutique, git, staging, monitor, passbolt, stress]
+  services: [www, boutique, git, staging, monitor, passbolt, stress, infra]

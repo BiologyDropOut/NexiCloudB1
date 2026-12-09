@@ -64,6 +64,13 @@ frontend fe_http
     http-request deny deny_status 403 if host_{{ name }} !lan_or_internal
     use_backend be_{{ name }} if host_{{ name }}
 {% endfor %}
+    # Infrastructure map (phase 15): served by HAProxy, LAN + internal + password.
+    acl host_infra hdr(host),field(1,:) -i {{ haproxy_infra_host }}
+    http-request deny deny_status 403 if host_infra !lan_or_internal
+    http-request auth realm "NexiCloud infra" if host_infra !{ http_auth(infra_users) }
+    http-request return status 200 content-type "text/javascript; charset=utf-8" file {{ haproxy_infra_dir }}/app.js hdr Cache-Control no-store hdr Strict-Transport-Security "max-age={{ haproxy_hsts_max_age }}; includeSubDomains" hdr X-Content-Type-Options nosniff if host_infra { path /app.js }
+    http-request return status 200 content-type "text/html; charset=utf-8" file {{ haproxy_infra_dir }}/index.html hdr Cache-Control no-store hdr Strict-Transport-Security "max-age={{ haproxy_hsts_max_age }}; includeSubDomains" hdr X-Content-Type-Options nosniff hdr X-Frame-Options DENY if host_infra { path / /index.html }
+    http-request deny deny_status 404 if host_infra
     default_backend be_corp_web
 
 backend be_corp_web
@@ -118,6 +125,10 @@ backend be_{{ name }}
     timeout server 60s
     server {{ svc.server }} {{ hostvars[svc.server].ansible_host }}:{{ svc.port }} check inter 2s
 {% endfor %}
+
+# Account of the infrastructure map (password: SHA-512 crypt hash).
+userlist infra_users
+    user {{ haproxy_infra_user }} password {{ haproxy_infra_hash.stdout }}
 
 # Prometheus metrics (built-in exporter), scraped by monitor-01. Internal
 # network only: the port is not forwarded by the host.

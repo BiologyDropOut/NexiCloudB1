@@ -58,6 +58,7 @@ Les plages de CTID suivent `CLAUDE.md` : 100-109 infra, 110-119 Corporate, 120-1
 | `monitor` | 10.10.10.110 (VIP) | Grafana via HAProxy, réservé au réseau maison et au réseau interne (403 sinon) |
 | `passbolt` | 10.10.10.110 (VIP) | Passbolt via HAProxy, réservé au réseau maison et au réseau interne (403 sinon) |
 | `stress` | 10.10.10.110 (VIP) | Console du banc de stress via HAProxy, réservée au réseau maison et au réseau interne (403 sinon) |
+| `infra` | 10.10.10.110 (VIP) | Schéma de l'infrastructure, servi par HAProxy, réservé au réseau maison et au réseau interne, avec mot de passe (phase 15) |
 | `<hostname>` | IP du CT | Un enregistrement A par CT du tableau ci-dessus, plus `corp-vip` |
 
 ## Ports exposés sur le host (`192.168.1.222`)

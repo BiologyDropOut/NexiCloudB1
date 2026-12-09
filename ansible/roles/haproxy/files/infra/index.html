@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infrastructure Proxmox NexiCloud</title>
+<style>
+:root{color-scheme:light;--page:#f6f7f9;--card:#fff;--ink:#1b1f24;--ink2:#5d6670;--line:#d9dde2;--edge:#8a939c;
+--z-infra:#257de0;--z-corp:#0a9a6a;--z-shop:#e0701f;--z-dev:#7b52d6;--z-mon:#c7365f;--z-host:#4a5560}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#14171b;--card:#1d2127;--ink:#e8ebee;--ink2:#9aa4ae;--line:#323840;--edge:#6d7781;
+--z-infra:#5aa2f0;--z-corp:#35c48f;--z-shop:#f2924a;--z-dev:#a283ec;--z-mon:#e8668b;--z-host:#8f9aa5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 24px 8px;max-width:1240px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:16px;margin:28px 0 10px}
+.sub{color:var(--ink2)}
+main{max-width:1240px;margin:auto;padding:0 24px 40px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto}
+svg{display:block;width:100%;min-width:900px;height:auto}
+svg text{fill:var(--ink);font-family:inherit}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.kpi b{display:block;font-size:20px}
+.kpi span{color:var(--ink2);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--ink2);font-weight:600;font-size:12px}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+code{font-size:12px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+tr.hl td{background:color-mix(in srgb,var(--z-infra) 12%,transparent)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--ink2);font-size:12px;margin-top:8px}
+.legend i{display:inline-block;width:22px;border-top:2px solid var(--edge);vertical-align:middle;margin-right:6px}
+.legend i.d{border-top-style:dashed}
+footer{color:var(--ink2);font-size:12px;margin-top:24px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Infrastructure Proxmox NexiCloud</h1>
+<div class="sub">Node <code>pve</code> · Proxmox VE 9 · conteneurs LXC Debian 13 non privilégiés · réseau interne <code>10.10.10.0/24</code></div>
+<div class="kpis" id="kpis"></div>
+</header>
+<main>
+<div class="panel"><svg id="map" viewBox="0 0 1200 880" role="img" aria-label="Schéma réseau de l'infrastructure Proxmox"></svg>
+<div class="legend"><span><i></i>flux réseau</span><span><i class="d"></i>réplication / VRRP</span><span>Survolez ou cliquez un conteneur pour le retrouver dans le tableau.</span></div></div>
+<h2>Conteneurs</h2>
+<div class="panel"><table id="cts"><thead><tr><th>CTID</th><th>Nom</th><th>IP</th><th>Zone</th><th>Rôle</th><th class="n">vCPU</th><th class="n">RAM</th><th class="n">Disque</th></tr></thead><tbody></tbody></table></div>
+<div class="grid2">
+<div><h2>Sites publiés par HAProxy (VIP 10.10.10.110)</h2>
+<div class="panel"><table id="vhosts"><thead><tr><th>Nom</th><th>Backend</th><th>Accès</th></tr></thead><tbody></tbody></table></div></div>
+<div><h2>Ports redirigés par le host (192.168.1.222)</h2>
+<div class="panel"><table id="nat"><thead><tr><th>Port host</th><th>Destination</th><th>Usage</th></tr></thead><tbody></tbody></table></div>
+<h2>Stockage du node</h2>
+<div class="panel"><table id="sto"><thead><tr><th>Stockage</th><th>Type</th><th>Contenu</th><th class="n">Taille</th></tr></thead><tbody></tbody></table></div></div>
+</div>
+<footer>Source : <code>infra/proxmox/cts.list</code>, <code>nat/port-forwards.list</code>, rôle <code>haproxy</code> et <code>docs/architecture.md</code>. Page servie par les load-balancers, mise à jour par Ansible (rôle <code>haproxy</code>).</footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
