@@ -3,8 +3,9 @@
 #  - technical account ansible@nexicloud.sio: GPG key generated on the
 #    controller (ansible-01), registration then setup completed through the
 #    API; afterwards go-passbolt-cli logs in with it;
-#  - human administrator: registered, and while the setup is not done in the
-#    browser, the registration link is printed (no SMTP).
+#  - human administrator and other accounts (passbolt_extra_users): registered, and
+#    while the setup is not done in the browser, the registration link is
+#    printed (no SMTP).
 
 - name: Technical account key and CLI (controller ansible-01)
   hosts: localhost
@@ -69,7 +70,7 @@
   become: true
   gather_facts: false
   vars:
-    accounts: ["{{ passbolt_admin }}", "{{ passbolt_bot }}"]
+    accounts: "{{ [passbolt_admin, passbolt_bot] + (passbolt_extra_users | default([])) }}"
   tasks:
     - name: Accounts already known
       ansible.builtin.command: >-
@@ -138,6 +139,15 @@
         msg: >-
           {{ passbolt_url }}/setup/start/{{ passbolt_pending_map[passbolt_admin.email][1] }}/{{ passbolt_pending_map[passbolt_admin.email][2] }}
       when: passbolt_admin.email in passbolt_pending_map
+
+    - name: Registration links of the other accounts (to hand over to each user)
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.email }}: {{ passbolt_url }}/setup/start/{{ passbolt_pending_map[item.email][1] }}/{{ passbolt_pending_map[item.email][2] }}
+      loop: "{{ passbolt_extra_users | default([]) }}"
+      loop_control:
+        label: "{{ item.email }}"
+      when: item.email in passbolt_pending_map
 
 - name: The technical account logs in with go-passbolt-cli
   hosts: localhost

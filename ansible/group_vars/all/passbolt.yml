@@ -8,6 +8,13 @@ passbolt_admin: {email: nouvelle.adresse@exemple2.com, first: Admin, last: NexiC
 # Technical account used by Ansible: its key is generated on ansible-01 and
 # never leaves it. Role "user" is enough to create, share and update secrets.
 passbolt_bot: {email: ansible@nexicloud.sio, first: Ansible, last: Automation, role: user}
+# Other human accounts (role "user"): registered by passbolt_accounts.yml,
+# every secret of the folder shared with them by passbolt_sync.yml with the
+# given permission (1 = read, 7 = update, 15 = owner). The vault stays the
+# source of truth, so read access is enough.
+# cypadmin: developer, added on 2026-12-11.
+passbolt_extra_users:
+  - {email: cypadmin@nexicloud.sio, first: cypadmin, last: Développeur, role: user, permission: 1}
 passbolt_bot_passphrase: "{{ vault_passbolt_bot_passphrase }}"
 passbolt_bot_home: /home/nexiadmin/.passbolt
 passbolt_bot_key: "{{ passbolt_bot_home }}/ansible.key.asc"
@@ -38,6 +45,8 @@ passbolt_secret_meta:
   vault_staging_db_password: {name: MariaDB staging, username: wordpress, uri: "https://staging.nexicloud.sio"}
   vault_staging_db_root_password: {name: MariaDB staging (root), username: root, uri: "https://staging.nexicloud.sio"}
   vault_staging_wp_admin_password: {name: Staging WordPress (admin), username: stagingadmin, uri: "https://staging.nexicloud.sio/wp-admin/"}
+  vault_wp_cypadmin_password: {name: Boutique WooCommerce (cypadmin), username: cypadmin, uri: "https://boutique.nexicloud.sio/wp-admin/"}
+  vault_staging_wp_cypadmin_password: {name: Staging WordPress (cypadmin), username: cypadmin, uri: "https://staging.nexicloud.sio/wp-admin/"}
   vault_grafana_admin_password: {name: Grafana (admin), username: admin, uri: "https://monitor.nexicloud.sio"}
   vault_mysqld_exporter_password: {name: MariaDB mysqld_exporter, username: exporter}
   vault_pki_ca_key: {name: Clé privée de la CA interne, description: "ECDSA P-384, ansible/pki (PEM)"}

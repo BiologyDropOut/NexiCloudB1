@@ -25,3 +25,67 @@
   when: staging_boutique_installed.rc == 1
   changed_when: true
   no_log: true
+
+# Developer administrators (group_vars/all/wordpress.yml), through argv: a
+# generated password may contain any special character.
+- name: Developer administrators exist?
+  ansible.builtin.command:
+    argv: [./compose.sh, exec, -T, php, wp, --allow-root, user, get, "{{ item.user }}", --field=roles]
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop: "{{ wp_developer_admins | default([]) }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: staging_boutique_dev_roles
+  changed_when: false
+  failed_when: false
+
+- name: Create the developer administrators
+  ansible.builtin.command:
+    argv: [./compose.sh, exec, -T, php, wp, --allow-root, user, create, "{{ item.item.user }}", "{{ item.item.email }}",
+           --role=administrator, "--user_pass={{ item.item.staging_password }}"]
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop: "{{ staging_boutique_dev_roles.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc != 0
+  changed_when: true
+  no_log: true
+
+- name: Developer administrators keep the administrator role
+  ansible.builtin.command:
+    argv: [./compose.sh, exec, -T, php, wp, --allow-root, user, set-role, "{{ item.item.user }}", administrator]
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop: "{{ staging_boutique_dev_roles.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc == 0 and item.stdout | trim != 'administrator'
+  changed_when: true
+
+- name: Developer passwords match the vault?
+  ansible.builtin.command:
+    argv: [./compose.sh, exec, -T, php, wp, --allow-root, user, check-password, "{{ item.user }}", "{{ item.staging_password }}"]
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop: "{{ wp_developer_admins | default([]) }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: staging_boutique_dev_pw
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Reset the developer passwords to the vault value
+  ansible.builtin.command:
+    argv: [./compose.sh, exec, -T, php, wp, --allow-root, user, update, "{{ item.item.user }}",
+           "--user_pass={{ item.item.staging_password }}", --skip-email]
+  args:
+    chdir: "{{ staging_boutique_dir }}"
+  loop: "{{ staging_boutique_dev_pw.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc != 0
+  changed_when: true
+  no_log: true

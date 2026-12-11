@@ -100,3 +100,60 @@
   when: "'HPOS enabled?: yes' not in shop_web_hpos.stdout"
   run_once: true
   changed_when: true
+
+# Developer administrators (group_vars/all/wordpress.yml). Values go through
+# argv, never a shell: a generated password may contain any special character.
+- name: Developer administrators exist?
+  ansible.builtin.command: wp user get {{ item.user }} --field=roles --path={{ shop_web_root }} --allow-root
+  loop: "{{ wp_developer_admins | default([]) }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: shop_web_dev_roles
+  changed_when: false
+  failed_when: false
+  run_once: true
+
+- name: Create the developer administrators
+  ansible.builtin.command:
+    argv: [wp, user, create, "{{ item.item.user }}", "{{ item.item.email }}", --role=administrator,
+           "--user_pass={{ item.item.shop_password }}", "--path={{ shop_web_root }}", --allow-root]
+  loop: "{{ shop_web_dev_roles.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc != 0
+  run_once: true
+  changed_when: true
+  no_log: true
+
+- name: Developer administrators keep the administrator role
+  ansible.builtin.command: wp user set-role {{ item.item.user }} administrator --path={{ shop_web_root }} --allow-root
+  loop: "{{ shop_web_dev_roles.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc == 0 and item.stdout != 'administrator'
+  run_once: true
+  changed_when: true
+
+- name: Developer passwords match the vault?
+  ansible.builtin.command:
+    argv: [wp, user, check-password, "{{ item.user }}", "{{ item.shop_password }}", "--path={{ shop_web_root }}", --allow-root]
+  loop: "{{ wp_developer_admins | default([]) }}"
+  loop_control:
+    label: "{{ item.user }}"
+  register: shop_web_dev_pw
+  changed_when: false
+  failed_when: false
+  run_once: true
+  no_log: true
+
+- name: Reset the developer passwords to the vault value
+  ansible.builtin.command:
+    argv: [wp, user, update, "{{ item.item.user }}", "--user_pass={{ item.item.shop_password }}",
+           --skip-email, "--path={{ shop_web_root }}", --allow-root]
+  loop: "{{ shop_web_dev_pw.results }}"
+  loop_control:
+    label: "{{ item.item.user }}"
+  when: item.rc != 0
+  run_once: true
+  changed_when: true
+  no_log: true

@@ -148,3 +148,69 @@
       when: item.id not in passbolt_shared.stdout_lines
       changed_when: true
       no_log: true
+
+    # Other accounts (passbolt_extra_users): the folder and each secret shared with
+    # the permission given for the account, once its registration is done.
+    - name: Ids of the other accounts (registration done)
+      ansible.builtin.set_fact:
+        passbolt_other_ids: >-
+          {{ passbolt_other_ids | default({}) | combine({item.email:
+             (passbolt_userlist.stdout | from_json | selectattr('username', 'equalto', item.email)
+              | map(attribute='id') | first) | default('')}) }}
+      loop: "{{ passbolt_extra_users | default([]) }}"
+      loop_control:
+        label: "{{ item.email }}"
+
+    - name: Sharing waits for these accounts
+      ansible.builtin.debug:
+        msg: "{{ item.email }} has not completed the registration yet: secrets not shared with this account yet."
+      loop: "{{ passbolt_extra_users | default([]) }}"
+      loop_control:
+        label: "{{ item.email }}"
+      when: passbolt_other_ids[item.email] == ''
+
+    - name: Secrets and folder already shared with these accounts
+      delegate_to: "{{ groups['passbolt'] | first }}"
+      vars:
+        ansible_connection: ssh   # the play itself is local
+      become: true
+      ansible.builtin.command: >-
+        /opt/passbolt/passbolt.sh sql
+        "SELECT aco_foreign_key FROM permissions WHERE aro_foreign_key = '{{ passbolt_other_ids[item.email] }}' AND type >= {{ item.permission }}"
+      loop: "{{ passbolt_extra_users | default([]) }}"
+      loop_control:
+        label: "{{ item.email }}"
+      register: passbolt_other_shared
+      changed_when: false
+      when: passbolt_other_ids[item.email] != ''
+
+    - name: Secrets in the folder (ids, for the other accounts)
+      ansible.builtin.command:
+        argv: "{{ pb + ['list', 'resource', '--folder', passbolt_folder_id, '-j', '--column', 'id', '--column', 'name'] }}"
+      register: passbolt_ids_all
+      changed_when: false
+      when: passbolt_extra_users | default([]) | length > 0
+
+    - name: Share the folder with the other accounts
+      ansible.builtin.command:
+        argv: "{{ pb + ['share', 'folder', '--id', passbolt_folder_id, '--user', passbolt_other_ids[item.item.email],
+                        '--type', item.item.permission | string] }}"
+      loop: "{{ passbolt_other_shared.results }}"
+      loop_control:
+        label: "{{ item.item.email }}"
+      when: item is not skipped and passbolt_folder_id not in item.stdout_lines
+      changed_when: true
+      no_log: true
+
+    - name: Share each secret with the other accounts
+      ansible.builtin.command:
+        argv: "{{ pb + ['share', 'resource', '--id', item.1.id, '--user', passbolt_other_ids[item.0.item.email],
+                        '--type', item.0.item.permission | string] }}"
+      loop: >-
+        {{ passbolt_other_shared.results | rejectattr('skipped', 'defined')
+           | product(passbolt_ids_all.stdout | default('[]') | from_json) | list }}
+      loop_control:
+        label: "{{ item.0.item.email }} / {{ item.1.name }}"
+      when: item.1.id not in item.0.stdout_lines
+      changed_when: true
+      no_log: true

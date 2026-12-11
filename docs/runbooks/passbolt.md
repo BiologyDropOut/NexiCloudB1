@@ -17,6 +17,7 @@ Passbolt CE est le coffre où sont rangés **tous les secrets du PoC** : les var
 | Compte | Rôle | Clé privée | Usage |
 |---|---|---|---|
 | `nouvelle.adresse@exemple2.com` (variable `passbolt_admin`, depuis le 2026-12-09) | admin | dans l'extension du navigateur de l'administrateur (jamais sur le serveur) | humain : consultation, administration |
+| `cypadmin@nexicloud.sio` (variable `passbolt_extra_users`, depuis le 2026-12-11) | user, **lecture** sur tous les secrets | dans l'extension du navigateur du développeur | développeur : consultation. Également administrateur WordPress (`cypadmin`) de la boutique et du staging (`group_vars/all/wordpress.yml`) |
 | `ansible@nexicloud.sio` | user (moindre privilège) | `/home/nexiadmin/.passbolt/ansible.key.asc` sur `ansible-01` (0600). Phrase de passe : `vault_passbolt_bot_passphrase` | automatisation : import et mise à jour des secrets |
 
 Il n'y a pas de serveur SMTP dans le PoC. Les liens d'inscription et de récupération sont donc remis directement : `passbolt_accounts.yml` affiche le lien tant que l'inscription n'est pas terminée.
@@ -31,6 +32,10 @@ Il n'y a pas de serveur SMTP dans le PoC. Les liens d'inscription et de récupé
    ```
 4. Choisir une **phrase de passe forte** et **télécharger le kit de récupération** (clé privée). Le conserver hors du PoC : sans lui, on ne peut pas récupérer le compte.
 5. Relancer `passbolt_sync.yml` : les secrets sont alors partagés avec l'administrateur en tant que propriétaire.
+
+### Autres comptes (développeurs)
+
+Ajouter une entrée à `passbolt_extra_users` (`permission` : 1 lecture, 7 modification, 15 propriétaire), lancer `passbolt_accounts.yml` et remettre le lien d'inscription affiché à la personne. Une fois son inscription terminée (sa clé publique est nécessaire), `passbolt_sync.yml` lui partage le dossier et chaque secret.
 
 ## Import et mise à jour des secrets
 

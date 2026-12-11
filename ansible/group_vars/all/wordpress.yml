@@ -1,0 +1,10 @@
+---
+# WordPress administrators besides the install account (developers), on the
+# shop (boutique, role shop_web) and on staging (role staging_boutique).
+# Created if missing, kept "administrator", password reset to the vault value
+# when it differs. Their passwords are also in Passbolt (passbolt_sync.yml).
+wp_developer_admins:
+  - user: cypadmin
+    email: cypadmin@nexicloud.sio
+    shop_password: "{{ vault_wp_cypadmin_password }}"
+    staging_password: "{{ vault_staging_wp_cypadmin_password }}"

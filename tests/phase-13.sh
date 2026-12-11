@@ -87,4 +87,20 @@ admin=$(pb sql "SELECT id FROM users WHERE username = '$ADMIN' AND active = 1 AN
 shared=$(pb sql "SELECT COUNT(*) FROM permissions WHERE aro_foreign_key = '${admin:-none}' AND type = 15 AND aco = 'Resource'" 2>/dev/null || echo 0)
 if [[ -n "$admin" && "$shared" -ge "$want" ]]; then pass "all $want secrets shared with the administrator (owner)"; else fail "shared with the administrator: ${shared:-0}/$want (registration done: ${admin:+yes}${admin:-no})"; fi
 
+section "Compte développeur cypadmin (2026-12-11)"
+DEV=cypadmin@nexicloud.sio
+dev=$(pb sql "SELECT u.id, u.active, r.name FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = '$DEV' AND u.deleted = 0" 2>/dev/null || true)
+IFS=$'\t' read -r dev_id dev_active dev_role <<< "$dev"
+if [[ -n "$dev_id" && "$dev_role" == user ]]; then pass "Passbolt account $DEV registered, role user"; else fail "Passbolt account $DEV: '${dev//	/ }'"; fi
+if [[ "$dev_active" == 1 ]]; then
+  dshared=$(pb sql "SELECT COUNT(*) FROM permissions WHERE aro_foreign_key = '$dev_id' AND type >= 1 AND aco = 'Resource'" 2>/dev/null || echo 0)
+  if [[ "$dshared" -ge "$want" ]]; then pass "all $want secrets shared with $DEV"; else fail "shared with $DEV: ${dshared:-0}/$want (run passbolt_sync.yml)"; fi
+else
+  log "[INFO] $DEV has not completed the registration: secrets shared by passbolt_sync.yml afterwards"
+fi
+role=$(pct exec 123 -- /usr/local/bin/wp user get cypadmin --field=roles --path=/var/www/boutique --allow-root 2>/dev/null || true)
+if [[ "$role" == administrator ]]; then pass "WordPress boutique: cypadmin administrator"; else fail "WordPress boutique: cypadmin role '$role'"; fi
+role=$(pct exec 133 -- sh -c 'cd /opt/boutique && ./compose.sh exec -T php wp --allow-root user get cypadmin --field=roles' 2>/dev/null | tr -d '\r' || true)
+if [[ "$role" == administrator ]]; then pass "WordPress staging: cypadmin administrator"; else fail "WordPress staging: cypadmin role '$role'"; fi
+
 summary
